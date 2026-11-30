@@ -518,3 +518,16 @@ body.nmc-band.nmc-mac .nmc-tb .l{padding-left:84px}   /* room for the traffic li
 .f9m.flat{background:#EEE9F8;color:#3E2A7A}
 .ps .f9m,.pc .f9m{margin-left:0}
 #pipeTable .f9m{white-space:normal;max-width:100%;line-height:1.35;padding:2px 8px;border-radius:8px}   /* wrap inside the narrow Status column instead of running over Loan */
+/* Inbox (every lead that came in, by day) + Archive */
+nav button .cnt{display:inline-block;background:rgba(255,255,255,.92);color:var(--brand,#8E2A1C);border-radius:999px;padding:0 7px;font-size:11px;font-weight:700;margin-left:6px;line-height:18px;vertical-align:middle}
+.ibx-day{display:flex;align-items:center;gap:8px;margin:16px 0 4px;font-size:13px}.ibx-day:first-child{margin-top:2px}.ibx-day label{display:inline-flex;align-items:center;gap:8px;cursor:pointer}.ibx-day input{width:15px;height:15px;min-height:0;margin:0}
+.ibx-day .n{background:var(--cream-soft);border-radius:999px;padding:0 8px;font-size:11px;color:var(--muted);line-height:18px}
+table.ibx{table-layout:fixed;width:100%}table.ibx td{vertical-align:middle;padding:8px 8px}table.ibx input[type=checkbox]{width:15px;height:15px;min-height:0;margin:0}
+table.ibx td.xc{width:34px!important;padding-right:0}table.ibx td.xn{width:auto!important}table.ibx .xt{width:15%}table.ibx .xr{width:9%;font-variant-numeric:tabular-nums}table.ibx .xb{width:12%;font-variant-numeric:tabular-nums}table.ibx .xv{width:15%}table.ibx .xw{width:9%;color:var(--muted);font-size:12px;white-space:nowrap}
+table.ibx .xa{width:176px;text-align:right;white-space:nowrap}table.ibx .xa .btn{margin-left:6px}table.ibx .xn{overflow:hidden;text-overflow:ellipsis}table.ibx tr.skipped .xn b,table.ibx tr.imported .xn b{font-weight:600;color:var(--muted)}
+.ibv{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;white-space:nowrap;background:var(--cream-soft);color:var(--muted)}
+.ibv.good{background:#E3F1E8;color:#2E6B4F}.ibv.near{background:#FBF1D9;color:#8A6412}.ibv.cash{background:#E8EEF8;color:#2F4F86}.ibv.none{background:transparent;font-weight:400;padding:0}
+#pipeTable .pa .arch-back{all:unset;cursor:pointer;font-size:12px;font-weight:600;color:var(--brand,#A53222);border:1px solid var(--line);border-radius:999px;padding:3px 10px;white-space:nowrap;background:#fff}
+#pipeTable .pa .arch-back:hover{border-color:var(--brand,#A53222)}#pipeTable .pa .qa .arch-btn{font-size:13px;filter:grayscale(1);opacity:.75}
+table.ibx-head th{padding:4px 8px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;text-align:left;border:0}table.ibx-head th.xc{width:34px}table.ibx-head th.xa{width:176px}
+.ibx-f9{display:inline-block;margin-top:3px;font-size:11.5px;background:#EEE9F8;color:#3E2A7A;border-radius:999px;padding:1px 9px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}

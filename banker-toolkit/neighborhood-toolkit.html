@@ -419,7 +419,7 @@ nav button{padding:8px 16px 8px 32px;font-size:13.5px;min-height:34px}nav button
 
 </style>
 <style id="nmcTheme">
-/* generated from theme/nmc-theme.css — edit that file, not this block · 2b5b22127e1ffca1 */
+/* generated from theme/nmc-theme.css — edit that file, not this block · 12794f6b95bed11c */
 /* ============================================================================
    NMC theme — the shared look for Neighborhood Mortgage tools
    (Toolkit, Rate Desk). Red + glass, quiet tags, drawn icons, and the motion
@@ -940,6 +940,19 @@ body.nmc-band.nmc-mac .nmc-tb .l{padding-left:84px}   /* room for the traffic li
 .f9m.flat{background:#EEE9F8;color:#3E2A7A}
 .ps .f9m,.pc .f9m{margin-left:0}
 #pipeTable .f9m{white-space:normal;max-width:100%;line-height:1.35;padding:2px 8px;border-radius:8px}   /* wrap inside the narrow Status column instead of running over Loan */
+/* Inbox (every lead that came in, by day) + Archive */
+nav button .cnt{display:inline-block;background:rgba(255,255,255,.92);color:var(--brand,#8E2A1C);border-radius:999px;padding:0 7px;font-size:11px;font-weight:700;margin-left:6px;line-height:18px;vertical-align:middle}
+.ibx-day{display:flex;align-items:center;gap:8px;margin:16px 0 4px;font-size:13px}.ibx-day:first-child{margin-top:2px}.ibx-day label{display:inline-flex;align-items:center;gap:8px;cursor:pointer}.ibx-day input{width:15px;height:15px;min-height:0;margin:0}
+.ibx-day .n{background:var(--cream-soft);border-radius:999px;padding:0 8px;font-size:11px;color:var(--muted);line-height:18px}
+table.ibx{table-layout:fixed;width:100%}table.ibx td{vertical-align:middle;padding:8px 8px}table.ibx input[type=checkbox]{width:15px;height:15px;min-height:0;margin:0}
+table.ibx td.xc{width:34px!important;padding-right:0}table.ibx td.xn{width:auto!important}table.ibx .xt{width:15%}table.ibx .xr{width:9%;font-variant-numeric:tabular-nums}table.ibx .xb{width:12%;font-variant-numeric:tabular-nums}table.ibx .xv{width:15%}table.ibx .xw{width:9%;color:var(--muted);font-size:12px;white-space:nowrap}
+table.ibx .xa{width:176px;text-align:right;white-space:nowrap}table.ibx .xa .btn{margin-left:6px}table.ibx .xn{overflow:hidden;text-overflow:ellipsis}table.ibx tr.skipped .xn b,table.ibx tr.imported .xn b{font-weight:600;color:var(--muted)}
+.ibv{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;white-space:nowrap;background:var(--cream-soft);color:var(--muted)}
+.ibv.good{background:#E3F1E8;color:#2E6B4F}.ibv.near{background:#FBF1D9;color:#8A6412}.ibv.cash{background:#E8EEF8;color:#2F4F86}.ibv.none{background:transparent;font-weight:400;padding:0}
+#pipeTable .pa .arch-back{all:unset;cursor:pointer;font-size:12px;font-weight:600;color:var(--brand,#A53222);border:1px solid var(--line);border-radius:999px;padding:3px 10px;white-space:nowrap;background:#fff}
+#pipeTable .pa .arch-back:hover{border-color:var(--brand,#A53222)}#pipeTable .pa .qa .arch-btn{font-size:13px;filter:grayscale(1);opacity:.75}
+table.ibx-head th{padding:4px 8px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;text-align:left;border:0}table.ibx-head th.xc{width:34px}table.ibx-head th.xa{width:176px}
+.ibx-f9{display:inline-block;margin-top:3px;font-size:11.5px;background:#EEE9F8;color:#3E2A7A;border-radius:999px;padding:1px 9px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 </style>
 </head>
 <body>
@@ -952,6 +965,7 @@ body.nmc-band.nmc-mac .nmc-tb .l{padding-left:84px}   /* room for the traffic li
     </div>
     <nav id="nav">
       <button data-s="pipeline" class="active">Pipeline</button>
+      <button data-s="inbox">Inbox <span class="cnt" id="navInboxN" style="display:none"></span></button>
       <button data-s="client">Client workspace</button>
       <button data-s="analysis">Savings analysis</button>
       <button data-s="proposal">Client proposal</button>
@@ -997,6 +1011,17 @@ body.nmc-band.nmc-mac .nmc-tb .l{padding-left:84px}   /* room for the traffic li
     </section>
 
     <!-- ================= CLIENT ================= -->
+    <!-- ================= INBOX ================= -->
+    <section class="screen" id="s-inbox">
+      <div class="eyebrow">Everyone who came in</div><h1>Inbox</h1>
+      <div class="sub">Every lead that reached the toolkit from Salesforce or a Five9 call, by day &mdash; whether you imported it or not. Skipped leads stay here so you can come back to them.</div>
+      <div class="panel">
+        <div class="btnrow" style="gap:6px;margin-bottom:10px"><span id="ibxChips" class="btnrow" style="gap:6px"></span><span style="flex:1"></span>
+          <input type="search" id="ibxSearch" placeholder="Search name, state, loan type&hellip;" oninput="renderInbox()" style="min-width:220px;min-height:36px"></div>
+        <div id="ibxBulk" class="btnrow" style="display:none;margin-bottom:10px;background:var(--cream);border-radius:10px;padding:8px 12px;font-size:13.5px"></div>
+        <div id="ibxTable"></div>
+      </div>
+    </section>
     <section class="screen" id="s-client">
       <div class="eyebrow">One client, everything about them</div><h1>Client workspace</h1>
       <div class="sub">Pick a client, or paste a Salesforce record and the client is created for you.</div>
@@ -1747,7 +1772,7 @@ Discover 6,100 190 24.9"></textarea>
 <script>
 /* ============ Neighborhood Mortgage Banker Toolkit ============ */
 "use strict";
-const TOOLKIT_VERSION = "1.28.8";
+const TOOLKIT_VERSION = "1.29.0";
 const BOOKMARKLET_VERSION = "2";
 /* brand images from neighborhoodmc.com, cached as data URLs in settings so proposals embed them offline */
 const BRAND_ASSETS = {
@@ -1861,7 +1886,7 @@ let state = {
   },
   rates: null
 };
-let pollTimer = null, lastSF = null, lastPricing = null;
+let pollTimer = null, lastSF = null, lastPricing = null, sfInbox = null;
 
 /* ---------- utils ---------- */
 const $ = id => document.getElementById(id);
@@ -1903,7 +1928,7 @@ function migrate(){ /* additive only — old saves gain new fields, nothing is e
   Object.assign(state.settings,{co:"Neighborhood Mortgage Company", tag:"Modern Mortgages, Human Approach.",
     brand:"#A53222", accent:"#DDE4F4", logo:"", footer:"Neighborhood Mortgage Company LLC \u00b7 835 Mason St, Suite B300-M, Dearborn, MI 48124 \u00b7 NMLS #2484730 \u00b7 neighborhoodmc.com"});
   state.templates=Object.assign({mine:[],company:null,shared:[]}, state.templates||{});
-  state.tools=state.tools||{}; if(!Array.isArray(state.inbox)) state.inbox=[];
+  state.tools=state.tools||{}; if(!Array.isArray(state.inbox)) state.inbox=[]; try{ inboxTidy(); }catch(e){}
   if(!Array.isArray(state.templates.mine)) state.templates.mine=[];
   if(!Array.isArray(state.templates.shared)) state.templates.shared=[];
   const tpl=blankClient();
@@ -2241,7 +2266,7 @@ function fuqStampMs(w){ const m=/^(\d{4})-(\d{2})-(\d{2}) (\d{1,2}):(\d{2})\s*([
 function fuqIsAppt(c){ return c.apptLen>0&&!!c.followUpTime; }
 /* who belongs in today's follow-ups: active, due today or overdue, not a firm appointment (those are on the calendar) */
 function fuqCandidates(){ const today=todayStr(); const hs=new Set(eligibleIds());
-  return state.clients.filter(c=>!c.quick&&!isDone(c)&&!isDNC(c)&&c.status!=="Lost"&&c.followUp&&c.followUp<=today&&!fuqIsAppt(c))
+  return state.clients.filter(c=>!c.quick&&!isDone(c)&&!isDNC(c)&&!isArch(c)&&c.status!=="Lost"&&c.followUp&&c.followUp<=today&&!fuqIsAppt(c))
     .sort((a,b)=>a.followUp.localeCompare(b.followUp) || (hs.has(b.id)-hs.has(a.id)) || (a.followUpTime||"99").localeCompare(b.followUpTime||"99") || (a.name||"").localeCompare(b.name||"")); }
 /* handled since the session started: any logged contact or sent proposal, an appointment, the follow-up moved out or cleared, closed/lost */
 function fuqHandled(c,started){ if(!c) return "gone"; const today=todayStr(); const from=Math.floor(started/60000)*60000;   /* log stamps are to the minute */
@@ -2610,6 +2635,88 @@ function opportunity(c){ const fr=feedRateFor(c);
 let pipeView="all";
 function setPipeView(v){ pipeView=v; if(window.NMC) NMC.enter(1200); renderPipeline(); }
 /* sortable columns: click a header to sort, again to flip, a third time to clear */
+/* ================= INBOX: every lead that came in, by day ================= */
+const inboxWaiting=()=>(state.inbox||[]).filter(x=>(x.st||"new")==="new");
+function inboxDiff(a,b){ const out=[]; const n=v=>{ const x=num(v); return x>0?x:null; };
+  const ra=n(a.rate), rb=n(b.rate); if(ra&&rb&&Math.abs(ra-rb)>0.0005) out.push("rate "+pct(ra)+" \u2192 "+pct(rb)); else if(!ra&&rb) out.push("rate now "+pct(rb));
+  const ba=n(a.balance), bb=n(b.balance); if(ba&&bb&&Math.abs(ba-bb)>=500) out.push("balance "+money(ba)+" \u2192 "+money(bb)); else if(!ba&&bb) out.push("balance now "+money(bb));
+  if(a.loanType&&b.loanType&&a.loanType!==b.loanType) out.push("loan type "+a.loanType+" \u2192 "+b.loanType);
+  return out.join(", "); }
+/* history is kept 45 days; the page text of older handled leads is dropped (the fields are enough to import) */
+function inboxTidy(){ const now=Date.now(), day=864e5; let L=(state.inbox||[]).filter(x=>x&&x.fields);
+  L.forEach(x=>{ if(!x.st) x.st="new"; const age=now-(Date.parse(x.when||0)||now); if(x.st!=="new"&&age>7*day&&x.text) delete x.text; });
+  L=L.filter(x=>x.st==="new"||now-(Date.parse(x.when||0)||now)<45*day);
+  if(L.length>400){ const keep=new Set(L.filter(x=>x.st==="new").concat(L.filter(x=>x.st!=="new").slice(0,Math.max(0,400-L.filter(x=>x.st==="new").length)))); L=L.filter(x=>keep.has(x)); }
+  state.inbox=L; }
+function inboxBadge(){ const el=$("navInboxN"); if(!el) return; const n=inboxWaiting().length; el.textContent=n; el.style.display=n?"":"none"; }
+function inboxState(it){ const F=it.fields||{}; const m=/\b([A-Z]{2})\s+\d{5}(?:-\d{4})?\s*$/.exec(String(F.address||"").trim())||/,\s*([A-Z]{2})\s*$/.exec(String(F.address||"").trim()); return m?m[1]:""; }
+const inboxCash=it=>/cash[\s-]?out|wants \$[\d,]+ cash|debt consol|heloc|home equity/i.test(String((it.fields||{}).notes||"")+" "+String((it.fields||{}).loanPurpose||""));
+/* what the banker looks at first: the rate drop for VA / FHA streamlines, a rough monthly saving for everything else */
+function inboxBenefit(it){ const F=it.fields||{}; const rate=num(F.rate), bal=num(F.balance), lt=String(F.loanType||""); const c={loanType:lt, rate, fico:num(F.fico)||null, balance:bal};
+  if(inboxCash(it)&&!/\b(VA|FHA)\b/i.test(lt)) return {k:"cash", txt:"wants cash", sort:-1, tip:"The lead mentions cash out \u2014 judge it on the cash, not the savings."};
+  if(!(rate>0)) return {k:"none", txt:"\u2014", sort:-9, tip:"No current rate on the lead."};
+  let tr=null, label="market"; if(/\bVA\b/i.test(lt)){ try{ const r=rdRateFor(c); if(r&&r.rate>0){ tr=r.rate; label="rate desk"+(r.assumed?" (score unknown)":""); } }catch(e){} }
+  if(tr==null){ const f=feedRateFor(c); if(f>0) tr=f; }
+  if(tr==null) return {k:"none", txt:"no rate feed", sort:-8, tip:"No rate feed loaded, so there is nothing to compare their rate with."};
+  const drop=+(rate-tr).toFixed(3), need=+state.settings.rdDrop||0.5;
+  if(/\b(VA|FHA)\b/i.test(lt)) return {k:drop>=need?"good":drop>0?"near":"up", txt:(drop>0?"\u25BC":"\u25B2")+Math.abs(drop).toFixed(3)+(inboxCash(it)?" \u00b7 cash":""), sort:drop*1000, tip:`Their ${pct(rate)} vs today\u2019s ${label} ${pct(tr)}. ${need.toFixed(2)} lower counts as a streamline.`};
+  if(!(bal>0)) return {k:drop>0?"near":"up", txt:(drop>0?"\u25BC":"\u25B2")+Math.abs(drop).toFixed(3), sort:drop*1000, tip:`Their ${pct(rate)} vs today\u2019s ${label} ${pct(tr)} \u2014 no balance on the lead, so no payment estimate.`};
+  const pay=num(F.payment)>0&&num(F.payment)<bal*0.02?num(F.payment):pmt(bal,rate,num(F.monthsLeft)>0?num(F.monthsLeft):360); const sv=Math.round(pay-pmt(bal,tr,360));
+  return {k:sv>=100?"good":sv>0?"near":"up", txt:sv>0?"\u2248 "+money(sv)+"/mo":"no saving", sort:sv, tip:`Rough: their P&I ${money(pay)} vs ${money(pmt(bal,tr,360))} on ${money(bal)} at today\u2019s ${label} ${pct(tr)} for 30 years, before costs.`}; }
+let ibxView="new", ibxSel=new Set();
+function setIbxView(v){ ibxView=v; ibxSel.clear(); renderInbox(); }
+function ibxDay(when){ const d=new Date(Date.parse(when||0)||Date.now()); const t0=new Date().setHours(0,0,0,0), days=Math.floor((t0-new Date(d).setHours(0,0,0,0))/864e5);
+  return {key:d.toLocaleDateString("en-CA"), label:days<=0?"Today":days===1?"Yesterday":d.toLocaleDateString("en-US",{weekday:"long",month:"short",day:"numeric"}), time:d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})}; }
+function ibxClient(it){ const F=it.fields||{}, dg=v=>String(v||"").replace(/\D/g,"").slice(-10), em=String(F.email||"").toLowerCase(), ph=dg(F.phone);   /* same test the import uses: phone or email */
+  return (it.clientId&&state.clients.find(c=>c.id===it.clientId)) || state.clients.find(c=>!c.quick&&((em&&clientEmails(c).some(x=>x.toLowerCase()===em))||(ph.length===10&&clientPhones(c).some(x=>dg(x)===ph)))) || null; }
+function ibxImport(id){ importInbox(id); }   /* through the global, so the Five9 panel's wrapper (call notes, owner) still runs */
+function inboxOpened(id,name){ sfInbox={id, name:String(name||"")}; }   /* Five9 opened this lead against an existing file: Imported once it is applied */
+function ibxF9(it){ const L=it.f9||[]; if(!L.length) return ""; const x=L[L.length-1], t=new Date(x.at); const when=isNaN(t)?"":t.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
+  return `<div class="ibx-f9" title="${esc(L.map(n=>n.disp+" \u2014 "+new Date(n.at).toLocaleString()).join("\n"))}">Five9: <b>${esc(x.disp)}</b>${when?" \u00b7 "+when:""}${L.length>1?` <span style="opacity:.7">(+${L.length-1} earlier)</span>`:""}</div>`; }
+function ibxOpen(id){ const it=(state.inbox||[]).find(x=>x.id===id); const c=it&&ibxClient(it); if(c){ pickClient(c.id); go("client"); } }
+function ibxTick(id,on){ if(on) ibxSel.add(id); else ibxSel.delete(id); ibxBulkBar(); }
+function ibxTickDay(key,on){ ibxRowsShown.filter(it=>ibxDay(it.when).key===key).forEach(it=>{ if(on) ibxSel.add(it.id); else ibxSel.delete(it.id); }); renderInbox(); }
+function ibxBulk(st){ const ids=[...ibxSel]; ibxSel.clear(); ids.forEach(id=>{ const it=(state.inbox||[]).find(x=>x.id===id); if(it&&(it.st||"new")!==st&&it.st!=="imported") ackInbox(id,st); }); renderInbox(); toast(ids.length+(st==="skipped"?" skipped \u2014 still here under Skipped":" back in Waiting")); }
+function ibxBulkBar(){ const el=$("ibxBulk"); if(!el) return; const n=ibxSel.size; el.style.display=n?"flex":"none";
+  if(n) el.innerHTML=`<span><b>${n}</b> selected</span><span style="flex:1"></span>${ibxView!=="skipped"?`<button class="btn small" onclick="ibxBulk('skipped')">Skip selected</button>`:""}${ibxView!=="new"?`<button class="btn small" onclick="ibxBulk('new')">Move back to Waiting</button>`:""}<button class="btn ghost small" onclick="ibxSel.clear();renderInbox()">Clear</button>`; }
+let ibxRowsShown=[];
+function renderInbox(){ const host=$("ibxTable"); if(!host) return; inboxBadge(); const all=(state.inbox||[]).filter(x=>x&&x.fields); const cnt=k=>all.filter(x=>(x.st||"new")===k).length;
+  const chip=(v,l,n)=>`<button class="btn small ${ibxView===v?"":"ghost "}" onclick="setIbxView('${v}')">${l} <span class="cnt">${n}</span></button>`;
+  $("ibxChips").innerHTML=chip("new","Waiting",cnt("new"))+chip("skipped","Skipped",cnt("skipped"))+chip("imported","Imported",cnt("imported"))+chip("all","Everyone",all.length);
+  const q=($("ibxSearch").value||"").trim().toLowerCase();
+  const rows=all.filter(x=>ibxView==="all"||(x.st||"new")===ibxView).filter(x=>!q||[x.fields.name,x.fields.loanType,x.fields.address,inboxState(x),x.fields.servicer,x.fields.notes].map(v=>String(v||"").toLowerCase()).join(" \u2022 ").includes(q))
+    .sort((a,b)=>String(b.when||"").localeCompare(String(a.when||"")));
+  ibxRowsShown=rows; [...ibxSel].forEach(id=>{ if(!rows.some(r=>r.id===id)) ibxSel.delete(id); }); ibxBulkBar();
+  if(!rows.length){ host.innerHTML=`<div class="empty">${all.length?(q?"No one here matches that search.":ibxView==="new"?"Nothing waiting \u2014 everyone who came in has been imported or skipped.":"No one in this list yet."):"No leads have come in yet. They arrive here from the Chrome extension on Salesforce and from Five9 calls."}</div>`; return; }
+  let html=`<table class="data ibx ibx-head"><thead><tr><th class="xc"></th><th class="xn">Lead</th><th class="xt">Loan</th><th class="xr">Rate</th><th class="xb">Balance</th><th class="xv" title="Rate drop for VA / FHA streamlines; a rough monthly saving for other refinances">Benefit</th><th class="xw">Came in</th><th class="xa"></th></tr></thead></table>`, day=""; const stTag={new:"",skipped:`<span class="tag-flat">Skipped</span>`,imported:`<span class="tag-good">Imported</span>`};
+  rows.forEach(it=>{ const d=ibxDay(it.when), F=it.fields, st=it.st||"new", b=inboxBenefit(it), cl=ibxClient(it);
+    if(d.key!==day){ if(day) html+="</tbody></table>"; day=d.key; const dayRows=rows.filter(x=>ibxDay(x.when).key===day), allOn=dayRows.every(x=>ibxSel.has(x.id));
+      html+=`<div class="ibx-day"><label><input type="checkbox" ${allOn?"checked":""} onchange="ibxTickDay('${day}',this.checked)" title="Select everyone from this day"> <b>${d.label}</b></label><span class="n">${dayRows.length}</span></div><table class="data ibx"><tbody>`; }
+    html+=`<tr class="${st}"><td class="xc"><input type="checkbox" ${ibxSel.has(it.id)?"checked":""} onchange="ibxTick('${it.id}',this.checked)"></td>
+      <td class="xn"><b>${esc(F.name||"Lead")}</b> ${ibxView==="all"?stTag[st]:""}${it.converted?` <span class="tag-good" title="The lead was converted in Salesforce \u2014 this is the loan record, the most current numbers">Converted</span>`:""}${it.changed?` <span class="tag-warn" title="${esc(it.changed)}">Updated</span>`:""}${it.again&&st!=="new"?` <span class="tag-flat" title="Came in again \u2014 nothing changed since you ${st==="skipped"?"skipped":"imported"} it">came in again</span>`:""}
+        ${it.changed?`<div class="hint" style="display:block">${esc(it.changed)}</div>`:""}${ibxF9(it)}${F.leadStatus?`<div class="hint" style="display:block">${esc(F.leadStatus)}</div>`:""}</td>
+      <td class="xt">${esc(F.loanType||"\u2014")}${inboxState(it)?` <span class="hint" style="display:inline">${inboxState(it)}</span>`:""}</td>
+      <td class="xr">${num(F.rate)>0?pct(num(F.rate)):"\u2014"}</td><td class="xb">${num(F.balance)>0?money(num(F.balance)):"\u2014"}</td>
+      <td class="xv"><span class="ibv ${b.k}" title="${esc(b.tip)}">${esc(b.txt)}</span></td><td class="xw">${d.time}</td>
+      <td class="xa">${st==="imported"?(cl?`<button class="btn small" onclick="ibxOpen('${it.id}')">Open file</button>`:`<span class="hint" style="display:inline">file removed</span> <button class="btn ghost small" onclick="ibxImport('${it.id}')">Import again</button>`)
+        :`<button class="btn small" onclick="ibxImport('${it.id}')" title="${cl?"Opens the changes against "+esc(cl.name)+"\u2019s file \u2014 tick what to update":"Review the lead, then create the client"}">${cl?"Update file":"Import"}</button>${st==="new"?`<button class="btn ghost small" onclick="ackInbox('${it.id}')" title="Leave it out of the pipeline \u2014 it stays here under Skipped">Skip</button>`:""}`}</td></tr>`; });
+  host.innerHTML=html+"</tbody></table>"; }
+
+/* ================= ARCHIVE: finished and dead files leave the pipeline on their own, and can come back =================
+   Not interested, do-not-call, and Complete / Lost archive a file the moment they are set. "Back to pipeline" (or importing the
+   lead again) returns it; it is only archived again if one of those is set anew. Quiet files are never archived automatically. */
+function archKey(c){ return [isDone(c)?c.status:"", (c.notInt&&c.notInt.at)||"", isDNC(c)?"dnc":""].join("|"); }
+function archWhy(c){ return isDNC(c)?"Do not call":(c.notInt&&c.notInt.at)?"Not interested":c.status===S_DONE?"Closed":c.status==="Lost"?"Lost":"Archived by you"; }
+function autoArchive(){ const moved=[]; (state.clients||[]).forEach(c=>{ if(c.quick) return; const k=archKey(c); if(k===(c.archKey||"")) return;
+    if(k.replace(/\|/g,"")){ if(!c.archived){ c.archived=true; c.archivedAt=new Date().toISOString(); moved.push(c); } } c.archKey=k; });
+  if(moved.length){ setTimeout(save,0); const first=!state.settings.archiveSeen; state.settings.archiveSeen=true;
+    setTimeout(()=>toast(first&&moved.length>1 ? moved.length+" finished files (closed, lost, not interested, do-not-call) moved to Archive \u2014 the Archive chip brings any of them back"
+      : moved.length===1 ? moved[0].name+" moved to Archive \u2014 "+archWhy(moved[0]).toLowerCase() : moved.length+" files moved to Archive"),50); }
+  return moved.length; }
+function unarchive(c, quiet){ if(!c) return; c.archKey=archKey(c); if(!c.archived) return; c.archived=false; delete c.archivedAt; if(!quiet){ save(); renderPipeline(); toast(c.name+" is back in your pipeline"); } }
+function archiveClient(id, back){ const c=state.clients.find(x=>x.id===id); if(!c) return; if(back) return unarchive(c);
+  c.archived=true; c.archivedAt=new Date().toISOString(); c.archKey=archKey(c); save(); renderPipeline(); toast(c.name+" archived \u2014 find them under Archive"); }
+const isArch=c=>!!(c&&c.archived);
 let pipeSort={key:null,dir:1};
 /* last contact = the newest entry in the client's contact log (calls, no-answers, appointments, proposals sent) — not a file merge */
 function lastLogMs(c){ const e=(c.log||[]).find(x=>x&&x.outcome!=="Merged"&&x.when); return e?fuqStampMs(e.when):0; }
@@ -2626,7 +2733,7 @@ function sortVal(c,k){ if(k==="eligible"){ const wi=rdWindowInfo(c); const e=rdE
 function th(k,label,cls){ const on=pipeSort.key===k; return `<th class="${cls||""}" style="cursor:pointer;user-select:none;white-space:nowrap" title="Sort by ${label.replace(/&amp;/g,"&")}" onclick="setPipeSort('${k}')">${label}${on?(pipeSort.dir===1?" \u25b2":" \u25bc"):""}</th>`; }
 function pipeAlerts(){
   const today=new Date().toLocaleDateString("en-CA");
-  const act=c=>!c.quick&&!isDone(c)&&!isDNC(c);
+  const act=c=>!c.quick&&!isDone(c)&&!isDNC(c)&&!isArch(c);
   const hotSet=new Set(eligibleIds());
   const hot=state.clients.filter(c=>act(c)&&hotSet.has(c.id));
   const due=state.clients.filter(c=>act(c)&&c.followUp&&c.followUp<=today);
@@ -2673,7 +2780,7 @@ let pipeRowsShown=[];
 function calMenu(ev){ ev.preventDefault(); ev.stopPropagation(); const old=$("emailMenu"); if(old){ old.remove(); if(old.dataset.for==="cal") return; }
   const b=ev.currentTarget||ev.target; const rect=b.getBoundingClientRect(); const m=document.createElement("div"); m.id="emailMenu"; m.dataset.for="cal";
   const today=new Date().toLocaleDateString("en-CA"); const wk=new Date(); wk.setDate(wk.getDate()+7); const week=wk.toLocaleDateString("en-CA");
-  const shown=pipeRowsShown.filter(c=>c.followUp); const due=state.clients.filter(c=>!c.quick&&c.followUp&&c.followUp<=today&&!isDone(c)); const thisWeek=state.clients.filter(c=>!c.quick&&c.followUp&&c.followUp>=today&&c.followUp<=week&&!isDone(c));
+  const shown=pipeRowsShown.filter(c=>c.followUp); const due=state.clients.filter(c=>!c.quick&&c.followUp&&c.followUp<=today&&!isDone(c)&&!isArch(c)); const thisWeek=state.clients.filter(c=>!c.quick&&!isArch(c)&&c.followUp&&c.followUp>=today&&c.followUp<=week&&!isDone(c));
   const fresh=xs=>xs.filter(c=>calStatus(c)!=="on"); const opt=(fn,title,sub)=>`<button type="button" onclick="document.getElementById('emailMenu').remove(); ${fn}"><b>${title}</b><span class="hint">${sub}</span></button>`;
   const viewName=(pipeView==="all"?"the pipeline":$("pipeChips")&&[...$("pipeChips").querySelectorAll("button")].find(x=>!x.classList.contains("ghost"))?[...$("pipeChips").querySelectorAll("button")].find(x=>!x.classList.contains("ghost")).textContent.replace(/\s*\(\d+\)$/,""):"this view");
   m.innerHTML=`<div class="hint" style="padding:6px 10px 2px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;font-size:10.5px">Add follow-ups to Outlook \u00b7 one calendar file</div>`
@@ -2684,7 +2791,7 @@ function calMenu(ev){ ev.preventDefault(); ev.stopPropagation(); const old=$("em
   m.style.cssText=`position:fixed;left:${Math.min(rect.left, window.innerWidth-340)}px;top:${rect.bottom+4}px;z-index:9000;max-width:340px`; document.body.appendChild(m);
   setTimeout(()=>document.addEventListener("click", function h(e){ if(!m.contains(e.target)){ m.remove(); document.removeEventListener("click",h); } }),0); }
 function calAddMany(which){ const today=new Date().toLocaleDateString("en-CA"); const wk=new Date(); wk.setDate(wk.getDate()+7); const week=wk.toLocaleDateString("en-CA");
-  let list = which==="due" ? state.clients.filter(c=>!c.quick&&c.followUp&&c.followUp<=today&&!isDone(c)) : which==="week" ? state.clients.filter(c=>!c.quick&&c.followUp&&c.followUp>=today&&c.followUp<=week&&!isDone(c)) : pipeRowsShown.filter(c=>c.followUp);
+  let list = which==="due" ? state.clients.filter(c=>!c.quick&&c.followUp&&c.followUp<=today&&!isDone(c)&&!isArch(c)) : which==="week" ? state.clients.filter(c=>!c.quick&&!isArch(c)&&c.followUp&&c.followUp>=today&&c.followUp<=week&&!isDone(c)) : pipeRowsShown.filter(c=>c.followUp);
   if(which==="shownNew") list=list.filter(c=>calStatus(c)!=="on");
   calOpenICS(list.map(calEventFor).filter(Boolean), which==="due"?"Follow-ups due":which==="week"?"Follow-ups this week":"Follow-ups"); }
 /* the product a client's current analysis points at — for the pipeline's product filter and search ("streamline", "hel") */
@@ -2820,7 +2927,7 @@ function rateGapHTML(c){ if(!(c.rate>0)||c.freeClear||c.quick) return ""; let tr
 function pipeOppHTML(op){ const full=String(op.txt||"").replace(/<[^>]+>/g,""); const short=full.split(/ \u2014 |: /)[0].replace(/^\u23F3\s?/,""); const cls=op.tag==="tag-warn"?"warn":op.tag==="tag-flat"?"flat":""; const icon=/streamline/i.test(full)?"bolt":/waiting/i.test(full)?"hourglass":/follow-up/i.test(full)?"clock":/future|buyer/i.test(full)?"home":"";
   return `<span class="pot ${cls}" title="${esc(full)}">${icon?NMC.icon(icon):""}${esc(short)}</span>`; }
 /* groups, in the order a banker works them; only when the list isn't explicitly sorted or filtered to one kind */
-function pipeGrouped(rows,hs){ if(pipeSort.key||contactSort()||pipeView!=="all") return rows.map(c=>({c})); const today=todayStr(); const g=c=>{ if(isDNC(c)) return 3; if(c.followUp&&!isDone(c)&&c.followUp<=today) return 0; if(rdWindowInfo(c)) return 1; if(hs.has(c.id)||c.hot) return 2; return 3; };
+function pipeGrouped(rows,hs){ if(pipeSort.key||contactSort()||pipeView!=="all"||rows.some(isArch)) return rows.map(c=>({c})); const today=todayStr(); const g=c=>{ if(isDNC(c)) return 3; if(c.followUp&&!isDone(c)&&c.followUp<=today) return 0; if(rdWindowInfo(c)) return 1; if(hs.has(c.id)||c.hot) return 2; return 3; };
   const L=[["now","Needs you today"],["fresh","Newly eligible"],["hot","Hot leads"],["rest","Everyone else"]]; const buckets=[[],[],[],[]]; rows.forEach(c=>buckets[g(c)].push(c)); const out=[]; const nonEmpty=buckets.filter(b=>b.length).length;
   buckets.forEach((b,i)=>{ if(!b.length) return; if(nonEmpty>1) out.push({group:L[i][0],label:L[i][1],n:b.length}); b.forEach(c=>out.push({c})); }); return out; }
 /* compact pop-out: size the hovered row's backdrop to the widest row and the tallest detail overlay (set once per row per render) */
@@ -2840,21 +2947,23 @@ const PIPE_HOOKS={ before(host){ return document.body.classList.contains("nmc-en
   after(host,old){ if(!old||!old.size) return; host.querySelectorAll("tbody tr[data-id]").forEach(tr=>{ const t=old.get(tr.dataset.id); if(t!=null&&t!==tr.textContent) tr.classList.add("row-upd"); }); } };
 function renderPipeline(){ const host=$("pipeTable"); if(fuqLive&&!$("s-pipeline").classList.contains("active")){ pipeDirty=true; return; }
   pipeDirty=false; if(host) guardHTML(host,PIPE_HOOKS); renderPipelineCore(); }
-function renderPipelineCore(){ const today=todayStr(); document.body.classList.toggle("pipe-dense",!!state.settings.pipeDense);
+function renderPipelineCore(){ const today=todayStr(); autoArchive(); inboxBadge(); document.body.classList.toggle("pipe-dense",!!state.settings.pipeDense);
   const filt=$("pipeFilter"); if(filt.options.length<=1)
     STATUSES.forEach(s=>{const o=document.createElement("option");o.textContent=s;filt.appendChild(o);});
   const al=pipeAlerts();
   const hs=new Set(al.hot.map(c=>c.id)), ds=new Set(al.due.map(c=>c.id)), ws=new Set(al.watch.map(c=>c.id)), ss=new Set(al.season.map(c=>c.id)), rs=new Set(al.ratewatch.map(c=>c.id)), fs_=new Set(al.future.map(c=>c.id));
   const chips=$("pipeChips"); if(chips){
     const chip=(v,l,n)=>`<button class="btn small ${pipeView===v?"":"ghost "}" onclick="setPipeView('${v}')">${l}${n!=null?` <span class="cnt" data-tick="pipe.${v}" data-tick-first="no">${n}</span>`:""}</button>`;
-    const sentN=state.clients.filter(c=>!c.quick&&c.proposalSent&&!isDone(c)).length;
-    chips.innerHTML=`<span class="dens"><button type="button" class="${state.settings.pipeDense?"":"on"}" onclick="pipeDensity(false)">Comfortable</button><button type="button" class="${state.settings.pipeDense?"on":""}" onclick="pipeDensity(true)">Compact</button></span><select class="psort" title="Order the pipeline by when you last contacted each client" onchange="setContactSort(this.value)"><option value="">Sort: usual order</option><option value="latest"${contactSort()==="latest"?" selected":""}>Sort: latest contacted</option><option value="earliest"${contactSort()==="earliest"?" selected":""}>Sort: earliest contacted</option></select>`+chip("all","All")+chip("hot","\uD83D\uDD25 Hot now",al.hot.length)+chip("due","Follow-ups due",al.due.length)+chip("flag","\uD83D\uDD25 Hot leads",al.flagged.length)+chip("ratewatch","\u23F3 Rate watch",al.ratewatch.length)+chip("season","\uD83D\uDCC5 Seasoning",al.season.length)+chip("future","\uD83C\uDFE1 Future buyers",al.future.length)+(al.watch.length?chip("watch","Watching",al.watch.length):"")+chip("sent","Proposal sent",sentN)+(()=>{ const nd=state.clients.filter(c=>!c.quick&&isDNC(c)).length, ni=state.clients.filter(c=>!c.quick&&c.notInt&&c.notInt.at).length; return (nd?chip("dnc","DNC",nd):"")+(ni?chip("notint","Not interested",ni):""); })()+(rdTiers()?chip("elignow","\u2728 Eligible now",rdEligibleIds().length)+chip("eligible","\u2728 New this week",rdWeekIds().length):""); }
+    const sentN=state.clients.filter(c=>!c.quick&&c.proposalSent&&!isDone(c)&&!isArch(c)).length; const archN=state.clients.filter(c=>!c.quick&&isArch(c)).length;
+    chips.innerHTML=`<span class="dens"><button type="button" class="${state.settings.pipeDense?"":"on"}" onclick="pipeDensity(false)">Comfortable</button><button type="button" class="${state.settings.pipeDense?"on":""}" onclick="pipeDensity(true)">Compact</button></span><select class="psort" title="Order the pipeline by when you last contacted each client" onchange="setContactSort(this.value)"><option value="">Sort: usual order</option><option value="latest"${contactSort()==="latest"?" selected":""}>Sort: latest contacted</option><option value="earliest"${contactSort()==="earliest"?" selected":""}>Sort: earliest contacted</option></select>`+chip("all","All")+chip("hot","\uD83D\uDD25 Hot now",al.hot.length)+chip("due","Follow-ups due",al.due.length)+chip("flag","\uD83D\uDD25 Hot leads",al.flagged.length)+chip("ratewatch","\u23F3 Rate watch",al.ratewatch.length)+chip("season","\uD83D\uDCC5 Seasoning",al.season.length)+chip("future","\uD83C\uDFE1 Future buyers",al.future.length)+(al.watch.length?chip("watch","Watching",al.watch.length):"")+chip("sent","Proposal sent",sentN)+(()=>{ const nd=state.clients.filter(c=>!c.quick&&isDNC(c)).length, ni=state.clients.filter(c=>!c.quick&&c.notInt&&c.notInt.at).length; return (nd?chip("dnc","DNC",nd):"")+(ni?chip("notint","Not interested",ni):""); })()+(rdTiers()?chip("elignow","\u2728 Eligible now",rdEligibleIds().length)+chip("eligible","\u2728 New this week",rdWeekIds().length):"")+((archN||pipeView==="archive")?chip("archive","\uD83D\uDDC4 Archive",archN):""); }
   const f=filt.value; const pf=$("pipeProduct")?$("pipeProduct").value:"";
   const q=($("pipeSearch")?$("pipeSearch").value:"").trim().toLowerCase(); const qd=q.replace(/\D/g,"");
   const hit=c=>{ if(pf && clientProduct(c)!==pf) return false; if(!q) return true; const hay=[c.name,c.coName,clientEmails(c).join(" "),clientPhones(c).join(" "),c.email,c.address,c.servicer,c.loanType,c.status,c.notes,c.futureProduct,PRODUCT_LABELS[clientProduct(c)]].map(x=>String(x||"").toLowerCase()).join(" \u2022 ");
     if(hay.includes(q)) return true; if(qd.length>=3 && String(c.phone||"").replace(/\D/g,"").includes(qd)) return true; return false; };
-  const rows=state.clients.filter(c=>!c.quick && (!f||c.status===f) && hit(c) &&
-    (pipeView==="all" || (pipeView==="hot"&&hs.has(c.id)) || (pipeView==="due"&&ds.has(c.id)) || (pipeView==="watch"&&ws.has(c.id)) || (pipeView==="ratewatch"&&rs.has(c.id)) || (pipeView==="season"&&ss.has(c.id)) || (pipeView==="sent"&&c.proposalSent&&!isDone(c)) || (pipeView==="dnc"&&isDNC(c)) || (pipeView==="notint"&&c.notInt&&c.notInt.at) || (pipeView==="flag"&&c.hot) || (pipeView==="future"&&fs_.has(c.id)) || (pipeView==="eligible"&&rdWindowInfo(c)) || (pipeView==="elignow"&&rdEligibleNow(c))))
+  /* archived files show only in Archive — and when you search by name, pick the DNC / Not interested views, or filter to Complete or Lost */
+  const archOK=c=>pipeView==="archive" ? isArch(c) : (!isArch(c) || !!q || pipeView==="dnc" || pipeView==="notint" || f===S_DONE || f==="Lost");
+  const rows=state.clients.filter(c=>!c.quick && archOK(c) && (!f||c.status===f) && hit(c) &&
+    (pipeView==="all" || pipeView==="archive" || (pipeView==="hot"&&hs.has(c.id)) || (pipeView==="due"&&ds.has(c.id)) || (pipeView==="watch"&&ws.has(c.id)) || (pipeView==="ratewatch"&&rs.has(c.id)) || (pipeView==="season"&&ss.has(c.id)) || (pipeView==="sent"&&c.proposalSent&&!isDone(c)&&!isArch(c)) || (pipeView==="dnc"&&isDNC(c)) || (pipeView==="notint"&&c.notInt&&c.notInt.at) || (pipeView==="flag"&&c.hot) || (pipeView==="future"&&fs_.has(c.id)) || (pipeView==="eligible"&&rdWindowInfo(c)) || (pipeView==="elignow"&&rdEligibleNow(c))))
     .sort((a,b)=>{ if(pipeSort.key){ const va=sortVal(a,pipeSort.key), vb=sortVal(b,pipeSort.key); const cmp = typeof va==="number"&&typeof vb==="number" ? va-vb : String(va).localeCompare(String(vb)); return pipeSort.dir*cmp; }
       if(contactSort()) return contactCmp(a,b);
       if(pipeView==="notint") return String((b.notInt||{}).at||"").localeCompare(String((a.notInt||{}).at||""));   /* most recent "not interested" first */
@@ -2874,18 +2983,18 @@ function renderPipelineCore(){ const today=todayStr(); document.body.classList.t
     tile("future","\uD83C\uDFE1 ",al.futureDue.length,al.futureDue.length===1?"future buyer":"future buyers","window opening","") ].filter(Boolean);
   const bar=tiles.length?`<div class="atiles">${tiles.join("")}</div>`:""; const seasonBar="", futBar="";
   const rwBar = pipeView==="ratewatch" ? `<div class="btnrow hotbar" style="background:var(--cream);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13.5px"><span>\u23F3 <b>${al.ratewatch.length}</b> waiting on a rate drop, smallest drop first \u2014 paste this list to capital markets when the market moves.</span><span style="flex:1"></span><button class="btn small" onclick="copyRateWatch()">Copy list</button></div>` : "";
-  const inbox=(state.inbox||[]);
+  const inbox=inboxWaiting();
   const ib = inbox.length? `<div style="background:var(--accent-soft);border:1px solid var(--accent);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13.5px">
-    <b>New from Salesforce (${inbox.length})</b>
-    ${inbox.map(it=>`<div class="btnrow" style="margin-top:6px;flex-wrap:nowrap;align-items:center"><span style="flex:1 1 auto;min-width:0"><b>${esc(it.fields.name)}</b>${it.fields.balance?` \u00b7 ${money(num(it.fields.balance))}`:""}${it.fields.rate?` @ ${pct(num(it.fields.rate))}`:""}${it.fields.leadStatus?` \u00b7 ${esc(it.fields.leadStatus)}`:""}${it.converted?` <span class="tag-good" title="The lead was converted in Salesforce \u2014 this is the loan record, the most current numbers">Converted</span>`:""}${it.source==="chrome-extension"?` <span class="tag-flat" title="Sent from Chrome${it.pairs?" \u2014 "+it.pairs+" fields read, "+Object.keys(it.fields||{}).length+" recognized":""}">Chrome${it.pairs?" \u00b7 "+Object.keys(it.fields||{}).length+"/"+it.pairs:""}</span>`:""}</span>
-      <span style="flex:0 0 auto;display:inline-flex;gap:6px;white-space:nowrap"><button class="btn small" onclick="importInbox('${it.id}')">Import</button><button class="btn ghost small" onclick="ackInbox('${it.id}')">Ignore</button></span></div>`).join("")}</div>` : "";
+    <div class="btnrow" style="flex-wrap:nowrap;align-items:center"><span style="flex:1 1 auto;min-width:0"><b>${inbox.length} waiting in your Inbox</b> <span class="hint" style="display:inline">\u2014 newest first</span></span><button class="btn small" onclick="go('inbox')">Open Inbox</button></div>
+    ${inbox.slice(0,3).map(it=>`<div class="btnrow" style="margin-top:6px;flex-wrap:nowrap;align-items:center"><span style="flex:1 1 auto;min-width:0"><b>${esc(it.fields.name||"Lead")}</b>${it.fields.balance?` \u00b7 ${money(num(it.fields.balance))}`:""}${it.fields.rate?` @ ${pct(num(it.fields.rate))}`:""}${it.converted?` <span class="tag-good" title="The lead was converted in Salesforce \u2014 this is the loan record, the most current numbers">Converted</span>`:""}${it.changed?` <span class="tag-warn" title="${esc(it.changed)}">Updated</span>`:""}</span>
+      <span style="flex:0 0 auto;display:inline-flex;gap:6px;white-space:nowrap"><button class="btn small" onclick="importInbox('${it.id}')">Import</button><button class="btn ghost small" onclick="ackInbox('${it.id}')" title="Leave it out of the pipeline for now \u2014 it stays in your Inbox under Skipped">Skip</button></span></div>`).join("")}${inbox.length>3?`<div class="hint" style="display:block;margin-top:6px">+ ${inbox.length-3} more in the Inbox</div>`:""}</div>` : "";
   $("pipeTable").innerHTML = ib + bar + seasonBar + futBar + rwBar + (!rows.length ? `<div class="empty">${pipeView!=="all"?"Nothing in this view right now \u2014 that can change with the next rate push.":"No pipeline clients yet. Add one, paste a Salesforce record, or load the samples in Settings."}</div>` :
   `<table class="data${state.settings.pipeDense?" dense":""}"><thead><tr>${th("name","Client","pc")}${th("status","Status","ps")}${th("balance","Loan","pl")}${th("followUp","Follow-up","pf")}${rdTiers()?th("eligible","Rate gap","pe"):""}<th class="po">Opportunity</th><th class="pa"></th></tr></thead><tbody>`+
   pipeGrouped(rows,hs).map(item=>{ if(item.group) return `<tr class="grp ${item.group}"><td colspan="7"><div class="g">${item.label}<span class="n">${item.n}</span></div></td></tr>`; const c=item.c; const op=opportunity(c);
     const statusMeta=[ onRateWatch(c)?`<span class="${targetHit(c)?"good":""}" title="Rate watch">${NMC.icon("hourglass")}needs ${pct(c.targetRate)}${rateDrop(c)!=null?" (\u2212"+pct(rateDrop(c))+")":""}</span>`:"",
       (()=>{ const si=seasonInfo(c); return si?`<span title="${esc(si.txt)}">${NMC.icon("calendar")}${esc(si.txt.replace(/ \u2014 .*$/,"").replace(/^\uD83D\uDCC5\s?/,""))}</span>`:""; })(),
       (()=>{ const fi=futureInfo(c); return fi?`<span title="${esc(fi.txt)}">${NMC.icon("home")}${esc(fi.txt.replace(/ \u2014 .*$/,"").replace(/^\uD83C\uDFE1\s?/,""))}</span>`:""; })(),
-      c.hot&&c.hotNeed?`<span>need: ${esc(c.hotNeed)}</span>`:"", f9MarksHTML(c),
+      c.hot&&c.hotNeed?`<span>need: ${esc(c.hotNeed)}</span>`:"", isArch(c)?`<span class="f9m flat" title="Out of the pipeline${c.archivedAt?" since "+pipeDate(c.archivedAt.slice(0,10)):""}">Archived \u00b7 ${esc(archWhy(c))}</span>`:"", f9MarksHTML(c),
       c.proposalSent?`<span title="Proposal sent ${esc(c.proposalSent)}">${NMC.icon("send")}proposal sent ${pipeDate(c.proposalSent)}${c.proposalsSent>1?" \u00b7 \u00d7"+c.proposalsSent:""}</span>`:"" ].filter(Boolean);
     const fu=pipeFollow(c); const cal=calStatus(c); const oppHTML=op&&!(fu.k&&/follow-up due/i.test(op.txt))?pipeOppHTML(op):"";
     const statusTag=`<span class="${c.status===S_DONE?"tag-good":c.status==="Lost"||(isInelig(c)&&ineligWhy(c)==="fully ineligible")?"tag-warn":"tag-flat"}">${isFuture(c)?"\uD83C\uDFE1 ":""}${esc(c.status)}${isInelig(c)&&ineligWhy(c)==="fully ineligible"?" \u00b7 no follow-up":""}</span>`;
@@ -2897,7 +3006,7 @@ function renderPipelineCore(){ const today=todayStr(); document.body.classList.t
     <td class="pf ${fu.k}">${fu.date?`<div class="pfd"><span class="fud">${fu.date}${fu.time?" \u00b7 "+fu.time:""}</span>${cal==="on"?` <span class="pfc" title="On your Outlook calendar">${NMC.icon("calendar")}</span>`:cal==="moved"?` <span class="pfc moved" title="Follow-up moved since it went on your calendar \u2014 re-add it">${NMC.icon("calendar")}</span>`:""}</div><div class="more"><div class="pfr">${fu.rel}</div>${(ds.has(c.id)||(fuPending&&fuPending.id===c.id))?`<div class="pfq${fuPending&&fuPending.id===c.id?" stay":""}">${fuButtons(c,true)}</div>`:""}</div>`:`<span class="hint">\u2014</span>`}${contactSort()&&!pipeSort.key?`<div class="plc">${lastContactTxt(c)}</div>`:""}</td>
     ${rdTiers()?`<td class="pe">${gapMain}${(gapTail||oppHTML)?`<div class="more">${gapTail}${oppHTML?`<div class="po2">${oppHTML}</div>`:""}</div>`:""}</td>`:""}
     <td class="po">${oppHTML}</td>
-    <td class="pa"><span class="qa">${c.phone?`<button type="button" title="Copy phone" data-copy="${esc(c.phone)}" onclick="copyChip(event)">${NMC.icon("phone")}</button>`:""}<button type="button" title="Follow-up texts & emails" onclick="event.stopPropagation();pickClient('${c.id}');go('client');playOpen('follow')">${NMC.icon("chat")}</button><button type="button" title="Presentation" onclick="event.stopPropagation();pickClient('${c.id}');go('present')">${NMC.icon("present")}</button></span><span class="go" title="Open">\u203A</span></td></tr>`;}).join("")+`</tbody></table>`);
+    <td class="pa">${isArch(c)?`<button type="button" class="arch-back" title="${esc(archWhy(c))}${c.archivedAt?" \u00b7 archived "+pipeDate(c.archivedAt.slice(0,10)):""} \u2014 put this file back in the pipeline" onclick="event.stopPropagation();archiveClient('${c.id}',true)">\u21A9 Back to pipeline</button>`:""}<span class="qa">${c.phone?`<button type="button" title="Copy phone" data-copy="${esc(c.phone)}" onclick="copyChip(event)">${NMC.icon("phone")}</button>`:""}<button type="button" title="Follow-up texts & emails" onclick="event.stopPropagation();pickClient('${c.id}');go('client');playOpen('follow')">${NMC.icon("chat")}</button><button type="button" title="Presentation" onclick="event.stopPropagation();pickClient('${c.id}');go('present')">${NMC.icon("present")}</button>${isArch(c)?"":`<button type="button" class="arch-btn" title="Archive \u2014 take this file out of the pipeline (you can bring it back)" onclick="event.stopPropagation();archiveClient('${c.id}')">\uD83D\uDDC4</button>`}</span><span class="go" title="Open">\u203A</span></td></tr>`;}).join("")+`</tbody></table>`);
 }
 
 /* ---------- Salesforce parser ---------- */
@@ -3060,6 +3169,8 @@ function applySF(asNew,onto){
   (lastSF.debts||[]).forEach(d=>{ const ex=c.debts.find(x=>x.name===d.name); if(ex){ ex.balance=d.balance; if(d.pay!=null) ex.pay=d.pay; } else c.debts.push(Object.assign({},d)); });
   if(asNew && !F.name) c.name="Pasted client";
   normalizePayment(c,"paymentTotal"); c.importedAt=new Date().toISOString();
+  unarchive(c, true);   /* importing a file brings it back to the pipeline */
+  if(sfInbox){ const it=(state.inbox||[]).find(x=>x.id===sfInbox.id); if(it&&String(F.name||"")===sfInbox.name){ it.clientId=c.id; ackInbox(it.id,"imported"); } sfInbox=null; }   /* only when what was applied is the lead that was opened */
   const nd=(lastSF.debts||[]).length; const noBal=!(F.balance>0); sfCancel();
   save(); refreshAll(); go("client"); sfRefresh();
   toast((asNew?"Created ":"Updated ")+c.name+" \u00b7 "+keys.length+" field"+(keys.length===1?"":"s")+" from Salesforce"+(nd?", "+nd+" debt"+(nd===1?"":"s"):"")+(noBal?" \u2014 no mortgage balance on the lead; tick free and clear if the home is paid off":""));
@@ -4869,7 +4980,7 @@ function rdTiers(d){ d=d||rdData(); return d&&d.products&&d.products.va_irrrl?rd
 function rdTierFor(score){ const f=+score; if(!(f>0)) return null; return f>=640?"640+":f>=620?"620-639":f>=580?"580-619":"<580"; }
 function rdRateFor(c, tiers){ tiers=tiers||rdTiers(); if(!tiers) return null; const t=rdTierFor(c.fico); const key=t||rdNormTierKey(state.settings.rdTier||"620-639"); return {tier:key, rate:tiers[key], assumed:!t}; }
 /* eligible under the rates that are live now (VA only at launch) */
-function rdEligibleNow(c, tiers){ if(!c||c.quick||isDone(c)||isDNC(c)) return null; if(!/\bVA\b/i.test(c.loanType||"")) return null; if(!(c.rate>0)) return null;
+function rdEligibleNow(c, tiers){ if(!c||c.quick||isDone(c)||isDNC(c)||c.archived) return null; if(!/\bVA\b/i.test(c.loanType||"")) return null; if(!(c.rate>0)) return null;
   if(isInelig(c)&&c.ineligFull) return null; const sd=seasonDays(c); if(sd!=null&&sd>0) return null;   /* seasoning in the future: not yet */
   const r=rdRateFor(c,tiers); if(!r||r.rate==null) return null; const drop=+(c.rate-r.rate).toFixed(3); if(drop<(+state.settings.rdDrop||0.5)-1e-9) return null;
   return {tier:r.tier, rate:r.rate, assumed:r.assumed, drop, seasonUnknown:!c.seasonDate&&!c.closeDate}; }
@@ -5361,12 +5472,20 @@ function sfIncoming(p){ if(!p||!p.text) return; p.text=scrubSF(p.text); if(p.ext
   try{ parseSFText(p.text, false); }catch(e){ toast("Couldn\u2019t read that Salesforce page"); return; }
   const F=(lastSF&&lastSF.fields)||{}; const debts=(lastSF&&lastSF.debts)||[];
   const id="ext"+Date.now().toString(36);
-  state.inbox=(state.inbox||[]).filter(x=>!(x.source==="chrome-extension"&&((x.fields&&F.name&&x.fields.name===F.name)||(p.url&&x.url===p.url&&Date.now()-Date.parse(x.when||0)<10*60*1000)||(!(x.fields&&x.fields.name)&&Date.now()-Date.parse(x.when||0)<10*60*1000))));   /* a resend replaces the earlier one — same name, same record, or a thin read from the last few minutes */
+  const same=x=>x.source==="chrome-extension"&&((x.fields&&F.name&&x.fields.name===F.name)||(p.url&&x.url===p.url&&Date.now()-Date.parse(x.when||0)<10*60*1000)||(!(x.fields&&x.fields.name)&&Date.now()-Date.parse(x.when||0)<10*60*1000));
+  const prev=(state.inbox||[]).find(same);   /* a resend replaces the earlier one — same name, same record, or a thin read from the last few minutes — but remembers what you did with it */
+  const changed=prev?inboxDiff(prev.fields||{},F):"";
+  state.inbox=(state.inbox||[]).filter(x=>!same(x));
   const pairs = p.pairs>0 ? p.pairs : Math.max(0, Math.floor(((p.text.split("----- page text -----")[0]||"").trim().split(/\n/).length)/2));
   const converted = p.obj==="Opportunity" || /\/Opportunity\/006/.test(p.url||"");
-  state.inbox.unshift({id, fields:F, debts, text:p.text, pairs, when:p.when||new Date().toISOString(), source:"chrome-extension", url:p.url||"", converted});
-  save(); go("pipeline"); renderPipeline(); renderExtStatus();
-  toast((p.via==="grab"?"From "+(String(p.title||"").split(" \u2014 ")[0]||"a web page")+": ":"From Salesforce: ")+(F.name||"lead")+(converted?" (converted loan)":"")+" \u2014 "+pairs+" fields read, "+Object.keys(F).length+" recognized. Top of your Pipeline."); }
+  const it={id, fields:F, debts, text:p.text, pairs, when:p.when||new Date().toISOString(), source:"chrome-extension", url:p.url||"", converted, via:p.via||"", st:"new"};
+  if(prev&&prev.st&&prev.st!=="new"){ if(changed){ it.changed=changed+" since you "+(prev.st==="skipped"?"skipped it":"imported it"); it.was=prev.st; if(prev.clientId) it.clientId=prev.clientId; }   /* back to Waiting, flagged */
+    else { it.st=prev.st; it.stAt=prev.stAt; if(prev.clientId) it.clientId=prev.clientId; it.again=true; } }                                            /* nothing new: stays where you put it, shown under today */
+  else if(prev&&prev.changed&&!changed) it.changed=prev.changed;
+  if(prev){ if(prev.f9&&prev.f9.length) it.f9=prev.f9; if(prev.sfId){ it.sfId=prev.sfId; it.sfObj=prev.sfObj; } }   /* the Five9 call notes and record id stay with the lead */
+  state.inbox.unshift(it); inboxTidy();
+  save(); go("pipeline"); renderPipeline(); renderExtStatus(); inboxBadge();
+  toast((p.via==="grab"?"From "+(String(p.title||"").split(" \u2014 ")[0]||"a web page")+": ":"From Salesforce: ")+(F.name||"lead")+(converted?" (converted loan)":"")+" \u2014 "+pairs+" fields read, "+Object.keys(F).length+" recognized. "+(it.st==="new"?(it.changed?"Updated \u2014 back in your Inbox.":"Waiting in your Inbox."):it.st==="skipped"?"Nothing changed since you skipped it.":"Already imported \u2014 nothing changed.")); }
 function renderExtStatus(){ try{ renderRecipes(); }catch(e){} const el=$("extStatus"), ep=$("extPath"); if(!el||!DESK||!DESK.sfStatus) return;
   let st=null; try{ st=DESK.sfStatus(); }catch(e){}
   const seen=st&&(st.extSeen||state.extSeen); const stale = seen && st.extShipped && seen!==st.extShipped;
@@ -5715,18 +5834,20 @@ async function fetchInbox(){ const b=apiBase(); if(!b) return; const s=state.set
   try{ const r=await fetch(b+"/api/inbox?email="+encodeURIComponent(s.loEmail||"")+"&name="+encodeURIComponent(s.loName||""),{cache:"no-store"});
     if(!r.ok) return; const j=await r.json(); const items=(j&&j.items)||[];
     const fresh=items.filter(it=>!(state.inbox||[]).some(x=>x.id===it.id));
-    state.inbox=(state.inbox||[]).filter(x=>x.source==="chrome-extension").concat(items); save(); if($("s-pipeline")&&$("s-pipeline").classList.contains("active")) renderPipeline();
+    state.inbox=(state.inbox||[]).filter(x=>x.source==="chrome-extension"||(x.st&&x.st!=="new")).concat(items.filter(it=>!(state.inbox||[]).some(x=>x.id===it.id&&x.st&&x.st!=="new")).map(it=>Object.assign({st:"new"},it))); inboxTidy(); save(); inboxBadge(); if($("s-pipeline")&&$("s-pipeline").classList.contains("active")) renderPipeline(); if($("s-inbox")&&$("s-inbox").classList.contains("active")) renderInbox();
     if(fresh.length) toast("New from Salesforce: "+fresh.map(x=>x.fields.name).join(", ")+" \u2014 see Pipeline");
   }catch(e){} }
-async function ackInbox(id){ const it=(state.inbox||[]).find(x=>x.id===id); state.inbox=(state.inbox||[]).filter(x=>x.id!==id); save(); renderPipeline(); if(it&&it.source==="chrome-extension") return;
+/* Skip = leave it out of the pipeline for now. The lead stays in the Inbox (Skipped) so it can be imported later. */
+async function ackInbox(id, st){ const it=(state.inbox||[]).find(x=>x.id===id); if(!it) return; const was=it.st||"new"; it.st=st||"skipped"; it.stAt=new Date().toISOString(); delete it.again; if(it.st!=="new") delete it.changed;
+  save(); inboxBadge(); renderPipeline(); if($("s-inbox")&&$("s-inbox").classList.contains("active")) renderInbox(); if(it.source==="chrome-extension"||was!=="new") return;
   const b=apiBase(); if(!b) return; const s=state.settings;
   try{ await fetch(b+"/api/inbox/ack",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,email:s.loEmail||"",name:s.loName||""})}); }catch(e){} }
 function importInbox(id){ const it=(state.inbox||[]).find(x=>x.id===id); if(!it) return; const F=it.fields;
   const em=(F.email||"").toLowerCase(); const nm=(F.name||"").toLowerCase();
   const match=state.clients.find(c=>!c.quick && em && clientEmails(c).some(x=>x.toLowerCase()===em)) || state.clients.find(c=>!c.quick && nm && (c.name||"").toLowerCase()===nm);
   state.currentId = match? match.id : null;
+  sfInbox={id, name:String(F.name||"")};   /* marked Imported when it is applied — a brand-new lead right away, an existing file once you tick and apply the changes */
   save(); refreshAll(); go("client"); const text=it.text||recordToSFText(F); $("sfPaste").value=text; parseSFText(text);
-  ackInbox(id);
   toast(it.converted ? (match? "Converted loan loaded \u2014 these are the latest numbers; changed fields are checked, apply to overwrite" : "Converted loan \u2014 no matching client here; review, then \u201cCreate new client from this\u201d")
      : match? "Salesforce record loaded \u2014 changed fields are checked; apply when ready" : "New record \u2014 review, then \u201cCreate new client from this\u201d"); }
 async function heartbeat(){ const nm=state.settings.loName||"Banker";
@@ -6485,6 +6606,7 @@ function placeDebtPanel(s){ const p=$("debtPanel"); if(!p) return; if(s==="clien
 function go(s){ if(s!=="present"&&document.body.classList.contains("obj-open")){ presentUI.obj=null; document.body.classList.remove("obj-open"); } setTimeout(renderPlayTabs,0); if(window.NMC&&!navQuiet) NMC.enter(); document.querySelectorAll(".screen").forEach(x=>x.classList.remove("active"));
   $("s-"+s).classList.add("active"); placeDebtPanel(s); if(s==="pipeline"&&pipeDirty) renderPipeline();
   if(s==="tmpl") renderTemplates();
+  if(s==="inbox") renderInbox();
   if(s==="tools") toolsInit();
   const inDesk=["desk","tmpl","settings"].includes(s); document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active", b.dataset.group ? inDesk : b.dataset.s===s)); const ns=$("navDesk"); if(ns) ns.classList.toggle("open",inDesk);
   if(s==="analysis"){ fillAnalysisInputs(); renderDebts(); runAnalysis(); }

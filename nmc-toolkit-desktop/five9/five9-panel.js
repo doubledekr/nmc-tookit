@@ -238,7 +238,7 @@
     if (!c){ toast("Five9 call: new lead " + (F.name || "") + " — top of your Pipeline Inbox. Import when you\u2019re ready."); return; }
     s.currentId = c.id; save(); refreshAll(); go("client");
     const same = (ph && phonesOf(c).includes(ph)) || (em && emailsOf(c).includes(em));
-    if (same){ const text = it.text || (typeof recordToSFText === "function" ? recordToSFText(F) : ""); const ta = $("sfPaste"); if (ta) ta.value = text; parseSFText(text); ackInbox(it.id);
+    if (same){ const text = it.text || (typeof recordToSFText === "function" ? recordToSFText(F) : ""); const ta = $("sfPaste"); if (ta) ta.value = text; parseSFText(text); if (typeof inboxOpened === "function") inboxOpened(it.id, F.name); else ackInbox(it.id);   /* stays in the Inbox until "Update their numbers" is applied */
       toast("Five9 call: " + (c.name || "client") + " opened — \u201cUpdate their numbers\u201d applies the Salesforce read; nothing changed yet"); return; }
     toast("Five9 call: " + (c.name || "client") + " opened — the Salesforce read is in your Inbox if you want to apply it"); }
 
