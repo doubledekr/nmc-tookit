@@ -575,9 +575,31 @@
         if (r && r.ok){ hi(null); closeAll(); return toast(`Sent to NMC — it’s at the top of your Pipeline Inbox.` + (sv ? ` ✓ Recipe saved for ${HOST}.` : ""), true); }
         return toast(r && r.copied ? "The toolkit isn’t answering — copied the details instead." : "Couldn’t reach the NMC Toolkit app — is it open?", false); } }; }
 
+  /* ---- "Open in Salesforce": one click takes the phone of the lead that's open on this page and opens it in the banker's Salesforce tab.
+     The lead's phone = the best-scored phone on the page (the contact header / a "Phone" field), and one that shows more than once
+     (header + details) beats a number that appears a single time, like the banker's own line in a corner. Nothing is sent anywhere but
+     the banker's own Salesforce tab; nothing is changed there. */
+  function leadPhone(){ let d; try { d = detect(); } catch (e) { return null; } const ph = d.items.filter(o => o.kind === "phone"); if (!ph.length) return null;
+    const digits = v => String(v).replace(/\D/g, "").slice(-10);
+    const all = (document.body.innerText || "").match(RX.phone) || []; const count = v => all.filter(x => digits(x) === digits(v)).length;
+    const sc = o => (o.sc || 0) + (count(o.value) >= 2 ? 2 : 0) + (/^(phone|mobile|cell|primary)/i.test(o.label || "") ? 3 : 0);
+    let best = ph[0]; ph.forEach(o => { if (sc(o) > sc(best)) best = o; });
+    const nm = d.items.find(o => o.kind === "name"); return { phone: best.value, digits: digits(best.value), name: nm ? nm.value : "" }; }
+  async function openInSF(){ const L = leadPhone(); if (!L || L.digits.length !== 10) return toast("No lead phone number on this page — open a lead first.", false);
+    const r = await send({ type: "nmc:sfsearch", term: L.digits, open: true });
+    if (r && r.ok) return toast(`Opening ${L.phone}${L.name ? " (" + L.name + ")" : ""} in Salesforce…`, true);
+    await copyText(L.phone); return toast(`Copied ${L.phone} — ${r && r.error ? r.error : "couldn’t reach Salesforce"}. Open Salesforce and try again, or paste it in the search.`, false); }
+  const SF_ONE_CLICK = /(^|\.)getbonzo\.com$/i.test(HOST);   /* Bonzo: the lead doesn't open its Salesforce record, so the button sits beside NMC */
+  let sfBtn = null;
+  function ensureSF(){ if (!SF_ONE_CLICK || window !== window.top) return; if (sfBtn && sfBtn.isConnected) return;
+    sfBtn = document.createElement("button"); sfBtn.type = "button"; sfBtn.className = "nmc-sn-btn nmc-sn-sf"; sfBtn.textContent = "Open in Salesforce";
+    sfBtn.title = "Find the lead that’s open here in Salesforce, by its phone number";
+    sfBtn.style.cssText = `position:fixed;${SIDE};bottom:62px;z-index:2147483646;background:#fff;color:#A53222;border:1px solid #A53222;border-radius:999px;padding:7px 13px;font:700 12px system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.18);cursor:pointer;white-space:nowrap`;
+    sfBtn.onclick = () => { closeAll(); openInSF(); }; document.body.appendChild(sfBtn); }
   /* the NMC button: shows only when this page has a rate table or a form */
   function ensure(){
-    if (!alive()){ if (btn) btn.remove(); return false; }
+    if (!alive()){ if (btn) btn.remove(); if (sfBtn) sfBtn.remove(); return false; }
+    ensureSF();
     /* one NMC button per page: when the lender's pricing runs in an Optimal Blue frame (Village inside TPO Connect), the button lives
        in that frame — where the form and the rates are — and the page around it shows none */
     if (window === window.top && !OB && document.querySelector('iframe[src*="optimalblue.com"]')){ if (btn){ btn.remove(); btn = null; closeAll(); } return true; }
@@ -589,10 +611,10 @@
       btn.onclick = () => { if (menu || panel) return closeAll();
         const r = tables().length > 0 || !!labelRate(), lf = !!(LF() && LF().site()), f = formFields().length >= 3;   /* lf: the built-in fill (Village) — same button now */
         menu = document.createElement("div"); menu.className = "nmc-sn-panel";
-        menu.style.cssText = `position:fixed;${SIDE};bottom:66px;z-index:2147483647;background:#fff;border:1px solid #D9D3C6;border-radius:10px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.2);font:13px system-ui`;
+        menu.style.cssText = `position:fixed;${SIDE};bottom:${SF_ONE_CLICK ? 104 : 66}px;z-index:2147483647;background:#fff;border:1px solid #D9D3C6;border-radius:10px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.2);font:13px system-ui`;
         const it = (a, t) => `<div data-a="${a}" style="padding:8px 12px;cursor:pointer;border-radius:6px" onmouseover="this.style.background='#F4EFE4'" onmouseout="this.style.background=''">${t}</div>`;
-        menu.innerHTML = it("grab", "Grab info from this page…") + (r ? it("rate", OB && obGrid() ? "Send this rate — every lock period" : "Send the selected rate") : "") + (lf ? it("lf", "Fill this page from the toolkit") : "") + (f ? it("fill", lf ? "Fill with my own recipe…" : "Fill this form from the toolkit") : "");
-        menu.onclick = e => { const a = e.target.dataset.a; if (a === "grab") { closeAll(); grabPanel(); } if (a === "rate") { closeAll(); quickRate(); } if (a === "fill") { closeAll(); fillPanel(); } if (a === "lf") { closeAll(); LF().open(); } };
+        menu.innerHTML = it("grab", "Grab info from this page…") + (!OB && !r ? it("sf", "Open this lead in Salesforce") : "") + (r ? it("rate", OB && obGrid() ? "Send this rate — every lock period" : "Send the selected rate") : "") + (lf ? it("lf", "Fill this page from the toolkit") : "") + (f ? it("fill", lf ? "Fill with my own recipe…" : "Fill this form from the toolkit") : "");
+        menu.onclick = e => { const a = e.target.dataset.a; if (a === "grab") { closeAll(); grabPanel(); } if (a === "rate") { closeAll(); quickRate(); } if (a === "fill") { closeAll(); fillPanel(); } if (a === "lf") { closeAll(); LF().open(); } if (a === "sf") { closeAll(); openInSF(); } };
         document.body.appendChild(menu); };
       document.body.appendChild(btn); }
     return true; }

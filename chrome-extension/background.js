@@ -65,6 +65,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     if(!t) return reply({ ok:false, error:"no Salesforce tab is open" });
     const base = new URL(t.url).origin.replace(/\.my\.salesforce\.com$/, ".lightning.force.com");
     const def = { componentDef: "forceSearch:searchPage", attributes: { term, scopeMap: { type: "TOP_RESULTS" }, context: { disableSpellCorrection: false, disableIntentQuery: false, permsAndPrefs: {}, FILTERS: {}, searchSource: "ASSISTANT_DIALOG" } } };
+    /* open:true (the one-click "Open in Salesforce") — sf-open.js on that tab opens the record when the search finds exactly one */
+    try { if(msg.open) await chrome.storage.local.set({ sfOpen: { term, at: Date.now() } }); } catch(e){}
     try { await chrome.tabs.update(t.id, { url: base + "/one/one.app#" + btoa(unescape(encodeURIComponent(JSON.stringify(def)))), active: true }); await chrome.windows.update(t.windowId, { focused: true }); reply({ ok:true }); }
     catch(e){ reply({ ok:false, error:"couldn’t switch the Salesforce tab" }); } })(); return true; }
   if(msg && msg.type === "nmc:client"){ getClient().then(j => reply(j)); return true; }   /* lender autofill: the client selected in the toolkit */
