@@ -130,11 +130,15 @@
   let btn = null, menu = null, panel = null, recipe = null, gotRecipe = false;
   function toast(msg, ok){ const t = document.createElement("div"); t.className = "nmc-sn-toast"; t.textContent = msg;
     t.style.cssText = `position:fixed;${SIDE};bottom:72px;z-index:2147483647;max-width:400px;background:${ok ? "#23242B" : "#8F3223"};color:#fff;padding:10px 14px;border-radius:10px;font:13px/1.4 system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25)`;
-    document.body.appendChild(t); t.title = "Click to close"; t.onclick = () => t.remove(); setTimeout(() => t.remove(), Math.max(7000, msg.length * 70)); }
+    near(t); document.body.appendChild(t); t.title = "Click to close"; t.onclick = () => t.remove(); setTimeout(() => t.remove(), Math.max(7000, msg.length * 70)); }
+  /* menus, panels and messages open beside the NMC chip, wherever the banker has dragged it */
+  const DOCK = () => window.__nmcDock || null;
+  const near = el => { const d = DOCK(); if (d) d.place(el); };
+  try { addEventListener("nmc:dock-moved", () => { if (menu) near(menu); if (panel) near(panel); }); } catch (e) {}
   function closeAll(){ try { stopPick(); } catch (e) {} if (menu){ menu.remove(); menu = null; } if (panel){ panel.remove(); panel = null; } }
   function box(html){ closeAll(); panel = document.createElement("div"); panel.className = "nmc-sn-panel";
     panel.style.cssText = `position:fixed;${SIDE};bottom:66px;z-index:2147483647;width:360px;max-height:70vh;overflow:auto;background:#FBF8F2;border:1px solid #D9D3C6;border-radius:12px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);font:13px/1.45 system-ui,sans-serif;color:#23242B`;
-    panel.innerHTML = html; document.body.appendChild(panel); return panel; }
+    panel.innerHTML = html; near(panel); document.body.appendChild(panel); return panel; }
   const opt = (list, cur, none) => (none ? `<option value="">${esc(none)}</option>` : "") + list.map(x => `<option${norm(x) === norm(cur) ? " selected" : ""}>${esc(x)}</option>`).join("");
   const row = (label, inner) => `<div style="display:grid;grid-template-columns:118px 1fr;gap:6px;align-items:center;margin:5px 0"><span style="color:#5C616E">${label}</span>${inner}</div>`;
   const SEL = 'style="width:100%;padding:4px 6px;border:1px solid #D9D3C6;border-radius:6px;font:12.5px system-ui;background:#fff"';
@@ -591,12 +595,9 @@
     await copyText(L.phone); return toast(`Copied ${L.phone} — ${r && r.error ? r.error : "couldn’t reach Salesforce"}. Open Salesforce and try again, or paste it in the search.`, false); }
   const SF_ONE_CLICK = /(^|\.)getbonzo\.com$/i.test(HOST);   /* Bonzo: the lead doesn't open its Salesforce record, so the button sits beside NMC */
   let sfBtn = null;
-  function ensureSF(){ if (!SF_ONE_CLICK || window !== window.top) return; if (sfBtn && sfBtn.isConnected) return;
-    sfBtn = document.createElement("button"); sfBtn.type = "button"; sfBtn.className = "nmc-sn-btn nmc-sn-sf"; sfBtn.textContent = "Open in Salesforce";
-    sfBtn.title = "Find the lead that’s open here in Salesforce, by its phone number";
-    sfBtn.style.cssText = `position:fixed;${SIDE};bottom:62px;z-index:2147483646;background:#fff;color:#A53222;border:1px solid #A53222;border-radius:999px;padding:7px 13px;font:700 12px system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.18);cursor:pointer;white-space:nowrap`;
-    sfBtn.onclick = () => { closeAll(); openInSF(); }; document.body.appendChild(sfBtn); }
-  /* the NMC button: shows only when this page has a rate table or a form */
+  function ensureSF(){ if (!SF_ONE_CLICK || window !== window.top || !DOCK()) return; if (sfBtn && sfBtn.isConnected) return;
+    sfBtn = DOCK().add("sf", { label: "Open in Salesforce", title: "Find the lead that’s open here in Salesforce, by its phone number", alt: true, cls: "nmc-sn-btn nmc-sn-sf", order: 5, onClick: () => { closeAll(); openInSF(); } }); }
+  /* the NMC chip (in the shared dock, chip.js): drag it by its dots; it stays where it is let go, per site */
   function ensure(){
     if (!alive()){ if (btn) btn.remove(); if (sfBtn) sfBtn.remove(); return false; }
     ensureSF();
@@ -605,19 +606,18 @@
     if (window === window.top && !OB && document.querySelector('iframe[src*="optimalblue.com"]')){ if (btn){ btn.remove(); btn = null; closeAll(); } return true; }
     if (window !== window.top && !tables().length && !labelRate() && !(LF() && LF().site()) && formFields().length < 3){ if (btn){ btn.remove(); btn = null; } return true; }   /* Optimal Blue frame with nothing to read or fill */
     /* on every site the banker allowed: Grab is always there; rate / fill show when the page has a rate table / a form */
-    if (!btn || !btn.isConnected){ btn = document.createElement("button"); btn.type = "button"; btn.className = "nmc-sn-btn"; btn.textContent = "NMC";
-      btn.title = "NMC Toolkit — grab info from this page, send a rate, or fill a form";
-      btn.style.cssText = `position:fixed;${SIDE};bottom:18px;z-index:2147483646;background:#A53222;color:#fff;border:0;border-radius:999px;padding:10px 16px;font:700 13px system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer`;
-      btn.onclick = () => { if (menu || panel) return closeAll();
+    if (!DOCK()) return true;
+    if (!btn || !btn.isConnected){ btn = DOCK().add("nmc", { label: "NMC", title: "NMC Toolkit — grab info from this page, send a rate, or fill a form · drag the dots to move it", cls: "nmc-sn-btn", order: 10, onClick: () => openMenu() }); }
+    return true; }
+  function openMenu(){ if (menu || panel) return closeAll();
         const r = tables().length > 0 || !!labelRate(), lf = !!(LF() && LF().site()), f = formFields().length >= 3;   /* lf: the built-in fill (Village) — same button now */
         menu = document.createElement("div"); menu.className = "nmc-sn-panel";
-        menu.style.cssText = `position:fixed;${SIDE};bottom:${SF_ONE_CLICK ? 104 : 66}px;z-index:2147483647;background:#fff;border:1px solid #D9D3C6;border-radius:10px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.2);font:13px system-ui`;
+        menu.style.cssText = `position:fixed;${SIDE};bottom:66px;z-index:2147483647;background:#fff;border:1px solid #D9D3C6;border-radius:10px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.2);font:13px system-ui`;
         const it = (a, t) => `<div data-a="${a}" style="padding:8px 12px;cursor:pointer;border-radius:6px" onmouseover="this.style.background='#F4EFE4'" onmouseout="this.style.background=''">${t}</div>`;
-        menu.innerHTML = it("grab", "Grab info from this page…") + (!OB && !r ? it("sf", "Open this lead in Salesforce") : "") + (r ? it("rate", OB && obGrid() ? "Send this rate — every lock period" : "Send the selected rate") : "") + (lf ? it("lf", "Fill this page from the toolkit") : "") + (f ? it("fill", lf ? "Fill with my own recipe…" : "Fill this form from the toolkit") : "");
-        menu.onclick = e => { const a = e.target.dataset.a; if (a === "grab") { closeAll(); grabPanel(); } if (a === "rate") { closeAll(); quickRate(); } if (a === "fill") { closeAll(); fillPanel(); } if (a === "lf") { closeAll(); LF().open(); } if (a === "sf") { closeAll(); openInSF(); } };
-        document.body.appendChild(menu); };
-      document.body.appendChild(btn); }
-    return true; }
+        menu.innerHTML = it("grab", "Grab info from this page…") + (!OB && !r ? it("sf", "Open this lead in Salesforce") : "") + (r ? it("rate", OB && obGrid() ? "Send this rate — every lock period" : "Send the selected rate") : "") + (lf ? it("lf", "Fill this page from the toolkit") : "") + (f ? it("fill", lf ? "Fill with my own recipe…" : "Fill this form from the toolkit") : "")
+          + (DOCK() && DOCK().moved() ? `<div data-a="home" style="padding:7px 12px 6px;margin-top:4px;border-top:1px solid #EEE7DA;cursor:pointer;border-radius:0 0 6px 6px;color:#8A8F9A;font-size:12px" onmouseover="this.style.background='#F4EFE4'" onmouseout="this.style.background=''">↺ Put the NMC button back in the corner</div>` : "");
+        menu.onclick = e => { const a = e.target.dataset.a; if (a === "grab") { closeAll(); grabPanel(); } if (a === "rate") { closeAll(); quickRate(); } if (a === "fill") { closeAll(); fillPanel(); } if (a === "lf") { closeAll(); LF().open(); } if (a === "sf") { closeAll(); openInSF(); } if (a === "home") { closeAll(); DOCK().reset(); } };
+        near(menu); document.body.appendChild(menu); }
   const timer = setInterval(() => { if (document.body && ensure() === false) clearInterval(timer); }, 1500); setTimeout(ensure, 500);
   try { chrome.runtime.onMessage.addListener((m, s, reply) => { if (m && m.type === "nmc:sensor"){ ensure(); if (m.do === "rate") quickRate(); if (m.do === "fill") fillPanel(); if (m.do === "grab") grabPanel(); reply({ ok: true }); } }); } catch (e) {}
 })();

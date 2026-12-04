@@ -185,12 +185,12 @@ async function syncSensors(){
   try { const all = await chrome.permissions.getAll(); const origins = (all.origins || []).filter(o => /^https:\/\//.test(o) && !BUILT_IN.test(o) && !/^https:\/\/\*\//.test(o));
     const have = await chrome.scripting.getRegisteredContentScripts({ ids: ["nmc-sensor"] }).catch(() => []);
     if (!origins.length){ if (have.length) await chrome.scripting.unregisterContentScripts({ ids: ["nmc-sensor"] }); return; }
-    const def = { id: "nmc-sensor", matches: origins, js: ["sensor.js"], runAt: "document_idle", allFrames: false, persistAcrossSessions: true };
+    const def = { id: "nmc-sensor", matches: origins, js: ["chip.js", "sensor.js"], runAt: "document_idle", allFrames: false, persistAcrossSessions: true };
     if (have.length) await chrome.scripting.updateContentScripts([def]); else await chrome.scripting.registerContentScripts([def]);
   } catch (e) { console.warn("nmc sensor sync", e); } }
 chrome.runtime.onInstalled.addListener(syncSensors); chrome.runtime.onStartup.addListener(syncSensors);
 chrome.permissions.onAdded.addListener(async p => { await syncSensors();   /* the popup may close while Chrome asks — put the NMC button on open tabs of that site now */
-  try { const tabs = await chrome.tabs.query({ url: (p.origins || []).filter(o => /^https:\/\//.test(o)) }); for (const t of tabs) chrome.scripting.executeScript({ target: { tabId: t.id }, files: ["sensor.js"] }).catch(() => {}); } catch (e) {} });
+  try { const tabs = await chrome.tabs.query({ url: (p.origins || []).filter(o => /^https:\/\//.test(o)) }); for (const t of tabs) chrome.scripting.executeScript({ target: { tabId: t.id }, files: ["chip.js", "sensor.js"] }).catch(() => {}); } catch (e) {} });
 chrome.permissions.onRemoved.addListener(syncSensors);
 async function appRecipe(body){ const port = await getPort(); const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 4000);
   try { const r = await fetch(`http://127.0.0.1:${port}/recipe`, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(body), cache: "no-store", signal: ctl.signal });

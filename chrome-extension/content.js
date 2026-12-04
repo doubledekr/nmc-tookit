@@ -142,14 +142,15 @@
   }
 
   function isRecordPage(){ return /\/lightning\/r\/|\/lightning\/o\/|\/\w{15,18}(\/view)?(\?|$)/.test(location.href); }
-  function ensureButton(){ if(!TOP) return; let b=document.querySelector('.nmc-ext-btn');
-    if(!isRecordPage()){ if(b) b.remove(); return; }
-    if(b) return;
-    b=document.createElement('button'); b.className='nmc-ext-btn'; b.type='button'; b.textContent='Send to NMC toolkit';
-    b.style.cssText='position:fixed;right:18px;bottom:18px;z-index:2147483646;background:#A53222;color:#fff;border:0;border-radius:999px;padding:10px 16px;font:600 13px system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer';
-    b.addEventListener('click', send); document.body.appendChild(b); }
+  /* the "Send to NMC toolkit" chip lives in the shared NMC dock (chip.js): same look as on every other site, drag it by its dots,
+     and Salesforce remembers its own spot */
+  var chip=null;
+  function ensureButton(){ if(!TOP||!window.__nmcDock) return;
+    if(!isRecordPage()){ if(chip){ chip.remove(); chip=null; } return; }
+    if(chip&&chip.isConnected) return;
+    chip=window.__nmcDock.add('send',{label:'Send to NMC toolkit', title:'Send this lead to the NMC Toolkit \u00b7 drag the dots to move it', cls:'nmc-ext-btn', order:10, onClick:function(){ send(); }}); }
   function alive(){ try{ return !!(chrome.runtime && chrome.runtime.id); }catch(e){ return false; } }
-  if(TOP){ ensureButton(); const tmr=setInterval(()=>{ if(!alive()){ clearInterval(tmr); const b=document.querySelector('.nmc-ext-btn'); if(b){ b.textContent='NMC extension updated \u2014 reload page'; b.style.background='#8F3223'; b.onclick=()=>location.reload(); } return; } ensureButton(); }, 1500); }
+  if(TOP){ ensureButton(); const tmr=setInterval(()=>{ if(!alive()){ clearInterval(tmr); if(chip){ chip.set({label:'NMC extension updated \u2014 reload page', warn:true, onClick:function(){ location.reload(); }}); } return; } ensureButton(); }, 1500); }
 
   chrome.runtime.onMessage.addListener((msg, sender, reply)=>{
     if(msg&&msg.type==='nmc:harvest'&&TOP){ readLead().then(h=>reply(h)); return true; }

@@ -29,29 +29,32 @@ edit("content.js", s => {
   /* own class names: both extensions share the page's DOM, and the live one finds its button by class — with the same class the
      beta would adopt the live button instead of drawing its own */
   s = must(s, /\.nmc-ext-btn, \.nmc-ext-toast'/, ".nmc-ext-btn, .nmc-ext-toast, .nmc-beta-btn, .nmc-beta-toast'", "harvest skip list");
-  s = s.replace(/'\.nmc-ext-btn'/g, "'.nmc-beta-btn'").replace(/className='nmc-ext-btn'/g, "className='nmc-beta-btn'")
+  s = s.replace(/'\.nmc-ext-btn'/g, "'.nmc-beta-btn'").replace(/className='nmc-ext-btn'/g, "className='nmc-beta-btn'").replace(/cls:'nmc-ext-btn'/g, "cls:'nmc-beta-btn'")
        .replace(/'\.nmc-ext-toast'/g, "'.nmc-beta-toast'").replace(/className='nmc-ext-toast'/g, "className='nmc-beta-toast'");
   if (/'\.?nmc-ext-(btn|toast)'/.test(s)) throw new Error("beta-extension: a live class name is left in content.js");
-  s = must(s, /b\.textContent='Send to NMC toolkit';/, "b.textContent='BETA \\u00b7 Send to NMC Beta';", "send button label");
-  s = must(s, /(b\.style\.cssText='position:fixed;)right:18px;(bottom:18px;z-index:2147483646;)background:#A53222;/, `$1left:18px;$2background:${PURPLE};`, "send button position");
+  s = must(s, /label:'Send to NMC toolkit'/, "label:'BETA \\u00b7 Send to NMC Beta'", "send button label");
   s = must(s, /t\.textContent=msg; t\.style\.cssText='position:fixed;left:50%;bottom:72px;transform:translateX\(-50%\);background:'\+\(ok\?'#23242B'/,
     `t.textContent='BETA \\u00b7 '+msg; t.style.cssText='position:fixed;left:18px;bottom:72px;background:'+(ok?'${PURPLE}'`, "toast");
   return s; });
 edit("lender-fill.js", s => {
-  s = must(s, /const CSS = "position:fixed;right:18px;/, 'const CSS = "position:fixed;left:18px;', "fill button position");
-  s = must(s, /btn\.textContent = "Fill from NMC Toolkit";/, 'btn.textContent = "BETA \\u00b7 Fill from NMC Beta";', "fill button label");
-  s = must(s, /btn\.style\.cssText = CSS \+ ";background:#A53222;/, `btn.style.cssText = CSS + ";background:${PURPLE};`, "fill button color");
+  s = must(s, /const CSS = "position:fixed;right:18px;/, 'const CSS = "position:fixed;left:18px;', "fill panel position");
+  s = must(s, /label: "Fill from NMC Toolkit"/, 'label: "BETA \\u00b7 Fill from NMC Beta"', "fill button label");
   s = must(s, /className = "nmc-lf-panel"/, 'className = "nmc-beta-lf-panel"', "panel class");
-  s = must(s, /className = "nmc-lf-btn"/, 'className = "nmc-beta-lf-btn"', "fill button class");
+  s = must(s, /cls: "nmc-lf-btn"/, 'cls: "nmc-beta-lf-btn"', "fill button class");
   return s; });
 edit("rate-grab.js", s => {
   s = must(s, /const CSS = "position:fixed;right:18px;bottom:66px;/, 'const CSS = "position:fixed;left:18px;bottom:66px;', "rate button position");
-  s = s.replace(/"Send rate to NMC Toolkit"/g, '"BETA \\u00b7 Send rate to NMC Beta"').replace(/background:#2E6B4F/, `background:${PURPLE}`).replace(/right:18px;bottom:116px/, "left:18px;bottom:116px").replace(/"nmc-rg-/g, '"nmc-beta-rg-');
+  s = s.replace(/"Send rate to NMC Toolkit"/g, '"BETA \\u00b7 Send rate to NMC Beta"').replace(/right:18px;bottom:116px/, "left:18px;bottom:116px").replace(/"nmc-rg-/g, '"nmc-beta-rg-');
   return s; });
 edit("sensor.js", s => {
   s = must(s, /const SIDE = "right:18px";/, 'const SIDE = "left:18px";', "sensor side");
-  s = must(s, /btn\.textContent = "NMC";/, 'btn.textContent = "BETA \\u00b7 NMC";', "sensor label");
-  s = s.replace(/background:#A53222;color:#fff;border:0;border-radius:999px;padding:10px 16px;font:700/, `background:${PURPLE};color:#fff;border:0;border-radius:999px;padding:10px 16px;font:700`).replace(/"nmc-sn-/g, '"nmc-beta-sn-').replace(/\.nmc-sn-/g, ".nmc-beta-sn-");
+  s = must(s, /label: "NMC", title:/, 'label: "BETA \\u00b7 NMC", title:', "sensor label");
+  s = s.replace(/"nmc-sn-/g, '"nmc-beta-sn-').replace(/\.nmc-sn-/g, ".nmc-beta-sn-").replace(/cls: "nmc-sn-/g, 'cls: "nmc-beta-sn-').replace(/nmc-sn-sf/g, "nmc-beta-sn-sf");
+  return s; });
+/* the shared dock: the beta's chips start bottom-LEFT in purple, and remember their own spots (separate extension storage) */
+edit("chip.js", s => {
+  s = must(s, /const CFG = \{ side: "right", color: "#A53222" \};/, `const CFG = { side: "left", color: "${PURPLE}" };`, "dock side and colour");
+  s = must(s, /host\.className = "nmc-dock";/, 'host.className = "nmc-beta-dock";', "dock class");
   return s; });
 const left = ["background.js", "popup.js", "content.js", "lender-fill.js"].filter(f => /\b47831\b/.test(fs.readFileSync(path.join(dir, f), "utf8")));
 if (left.length) throw new Error("beta-extension: live port 47831 still in " + left.join(", "));

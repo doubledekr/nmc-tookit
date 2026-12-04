@@ -47,9 +47,13 @@
   /* PrimeNG <p-select> (Optimal Blue): open it, click the option in the overlay */
   async function choosePrime(root, wants){ const label = root.querySelector(".p-select-label") || root;
     const now = norm(label.textContent); if (wants.some(w => norm(w) === now)) return true;
+    await waitFor(() => !document.querySelector(".p-select-overlay"), 800);   /* the last dropdown's list is still closing — don't read its options by mistake */
+    /* this dropdown's own list: PrimeNG points the box at it (aria-controls); otherwise the one overlay that's open */
+    const own = () => { const c = root.querySelector("[aria-controls]") || (root.hasAttribute("aria-controls") ? root : null); const id = c && c.getAttribute("aria-controls");
+      const ul = (id && document.getElementById(id)) || document.querySelector(".p-select-overlay [role=listbox], .p-select-list, [role=listbox]"); return ul && ul.querySelector("[role=option]") ? ul : null; };
     const open = () => { root.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); root.click(); };
-    open(); let list = await waitFor(() => { const ul = document.querySelector(".p-select-overlay [role=listbox], .p-select-list, [role=listbox]"); return ul && ul.querySelector("[role=option]") ? ul : null; }, 2000);
-    if (!list){ open(); list = await waitFor(() => document.querySelector(".p-select-overlay [role=listbox], [role=listbox]"), 1500); }
+    open(); let list = await waitFor(own, 2000);
+    if (!list){ open(); list = await waitFor(own, 1500); }
     if (!list) return false;
     const opts = [...list.querySelectorAll("[role=option]")]; const o = pickOption(opts, wants, o => o.getAttribute("aria-label") || o.textContent);
     if (!o){ document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); label.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true })); await sleep(100); return false; }
@@ -94,8 +98,8 @@
       detect: () => document.querySelector('input[name="representativeFico"]') && document.querySelector('p-select[name="leadSource"]'),
       steps: p => { const inp = n => rq(`input[name="${n}"]`), sel = n => rq(`p-select[name="${n}"]`), a = p.address || {};
         return [
-          { label: "Loan type", find: sel("loanType"), kind: "prime", value: ["VA"], skip: !(VA(p) || p.currentLoanType === "VA") },
-          { label: "Loan purpose", find: sel("loanPurpose"), kind: "prime", value: ["VA Rate Reduction", "Rate Reduction"], skip: !VA(p) },
+          { label: "Loan type", find: sel("loanType"), kind: "prime", value: ["VA"], skip: !(VA(p) || p.currentLoanType === "VA"), settle: 900 },
+          { label: "Loan purpose", find: sel("loanPurpose"), kind: "prime", value: ["VA Rate Reduction", "Rate Reduction"], skip: !VA(p), wait: 2000, recheck: true },
           { label: "Borrower first name", find: inp("firstName"), kind: "text", value: p.first, wait: 2000 },
           { label: "Borrower last name", find: inp("lastName"), kind: "text", value: p.last },
           { label: "Representative credit score", find: inp("representativeFico"), kind: "number", value: p.fico },
@@ -126,7 +130,15 @@
       try { ok = st.kind === "text" ? await typeText(el, st.value) : st.kind === "number" ? await typeNumber(el, st.value) : st.kind === "native" ? await chooseNative(el, st.value)
         : st.kind === "prime" ? await choosePrime(el, st.value) : st.kind === "radio" ? await clickRadio(el) : false; } catch (e) { ok = false; }
       const box = st.kind === "radio" ? (el.closest("fieldset") || el.parentElement) : el;
-      mark(box, ok); (ok ? done : need).push(st.label); }
+      mark(box, ok); (ok ? done : need).push(st.label);
+      if (ok && st.settle) await sleep(st.settle); }   /* e.g. Village rebuilds the Loan Purpose list after Loan Type changes */
+    /* last look: a dropdown the page reset behind our back (Village puts Loan Purpose back to "Purchase" after other boxes change) is set again */
+    for (const st of site.steps(p)){ if (st.skip || !st.recheck || !has(st.value)) continue; const el = st.find(); if (!el || !visible(el)) continue;
+      const lab = el.querySelector && el.querySelector(".p-select-label"); const cur = norm(lab ? lab.textContent : el.value || "");
+      if (st.value.some(w => norm(w) === cur)) continue;
+      let ok = false; for (let i = 0; i < 2 && !ok; i++){ await sleep(300); try { ok = await choosePrime(el, st.value); } catch (e) {} }
+      mark(el, ok); const di = done.indexOf(st.label), ni = need.indexOf(st.label);
+      if (ok){ if (ni >= 0) need.splice(ni, 1); if (di < 0) done.push(st.label); } else { if (di >= 0) done.splice(di, 1); if (ni < 0) need.push(st.label + " (the page keeps changing it — set it by hand)"); } }
     return { done, need }; }
 
   /* ---------- UI: floating button + small panel (only in the frame that holds the form) ---------- */
@@ -139,7 +151,7 @@
   function closePanel(){ if (panel){ panel.remove(); panel = null; } }
   function showPanel(html){ closePanel(); panel = document.createElement("div"); panel.className = "nmc-lf-panel";
     panel.style.cssText = CSS + ";bottom:66px;width:300px;background:#FBF8F2;border:1px solid #D9D3C6;border-radius:12px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.25)";
-    panel.innerHTML = html; document.body.appendChild(panel); return panel; }
+    panel.innerHTML = html; if (window.__nmcDock) window.__nmcDock.place(panel); document.body.appendChild(panel); return panel; }
   const B = (id, txt, ghost) => `<button data-a="${id}" style="border:${ghost ? "1px solid #D9D3C6" : "0"};background:${ghost ? "#fff" : "#A53222"};color:${ghost ? "#23242B" : "#fff"};border-radius:8px;padding:8px 12px;font:600 12.5px system-ui;cursor:pointer;margin:8px 6px 0 0">${txt}</button>`;
   async function onClick(site){ if (busy) return; if (panel){ closePanel(); return; }
     showPanel(`<div style="color:#5C616E">Asking the NMC Toolkit for the selected client…</div>`);
@@ -160,14 +172,13 @@
         pn.querySelector("[data-k=res]").innerHTML = `<div style="color:#2E6B4F"><b>${res.done.length}</b> filled — outlined green.</div>` +
           (res.need.length ? `<div style="color:#8a6400;margin-top:4px"><b>Needs you</b> (amber): ${res.need.map(esc).join(", ")}</div>` : "") +
           `<div style="color:#5C616E;margin-top:4px">Check it over, then price it yourself.</div>`; } }; }
-  function ensure(){ if (!alive()){ if (btn){ btn.textContent = "NMC extension updated — reload page"; btn.style.background = "#8F3223"; btn.onclick = () => location.reload(); } return false; }
+  function ensure(){ if (!alive()){ if (btn) btn.set({ label: "NMC extension updated — reload page", warn: true, onClick: () => location.reload() }); return false; }
     const key = Object.keys(SITES).find(k => SITES[k].detect()); const site = key && SITES[key];
     if (!site){ if (btn){ btn.remove(); btn = null; closePanel(); } return true; }
     if (ONE_BUTTON){ if (btn){ btn.remove(); btn = null; } return true; }   /* Village: the fill sits in the single NMC button's menu */
-    if (!btn || !btn.isConnected){ btn = document.createElement("button"); btn.type = "button"; btn.className = "nmc-lf-btn"; btn.textContent = "Fill from NMC Toolkit";
-      btn.style.cssText = CSS + ";background:#A53222;color:#fff;border:0;border-radius:999px;padding:10px 16px;font:600 13px system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer";
-      document.body.appendChild(btn); }
-    btn.onclick = () => onClick(site); return true; }
+    if (!window.__nmcDock) return true;   /* the chip lives in the shared NMC dock (chip.js) — same look everywhere, drag it by its dots */
+    if (!btn || !btn.isConnected) btn = window.__nmcDock.add("fill", { label: "Fill from NMC Toolkit", title: "Fill this page from the client open in the NMC Toolkit · drag the dots to move it", cls: "nmc-lf-btn", order: 10 });
+    btn.set({ onClick: () => onClick(site) }); return true; }
   /* single-page apps: the form appears and disappears without a page load, so keep checking */
   /* On Optimal Blue the page sensor's NMC button is the only button: it offers this fill in its menu and uses these helpers for
      the page's dropdowns and number boxes (both scripts are this extension's, in the same page world). */
