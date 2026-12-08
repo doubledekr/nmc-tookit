@@ -1772,7 +1772,7 @@ Discover 6,100 190 24.9"></textarea>
 <script>
 /* ============ Neighborhood Mortgage Banker Toolkit ============ */
 "use strict";
-const TOOLKIT_VERSION = "1.29.2";
+const TOOLKIT_VERSION = "1.29.3";
 const BOOKMARKLET_VERSION = "2";
 /* brand images from neighborhoodmc.com, cached as data URLs in settings so proposals embed them offline */
 const BRAND_ASSETS = {
@@ -1969,20 +1969,30 @@ function amort(P, annualPct, n, extra=0, payOverride=null){
 function debtMonths(bal, apr, pay){ const r=apr/1200; if(pay<=bal*r+0.01) return Infinity;
   if(r===0) return bal/pay; return -Math.log(1-bal*r/pay)/Math.log(1+r); }
 function debtInterest(bal, apr, pay){ const m=debtMonths(bal,apr,pay); return isFinite(m)? pay*m-bal : Infinity; }
-/* revolving debt: the statement's minimum is this month's interest plus 1% of the balance (floor $25). Paid as a shrinking minimum the
-   payoff stretches for decades (cardMinPath — kept as a footnote). The proposal's "today's path" for a card is the human one: keep paying
-   today's minimum every month, level (debtMonths at cardMinNow). */
+/* revolving debt: the statement's minimum is this month's interest plus 1% of the balance (floor $25). "Today's path" for a card is
+   paying that minimum as it shrinks with the balance — what the client is actually billed each month (Dave, Dec 2026) — so the payoff
+   runs for decades, like the minimum-payment warning on the statement. When the banker types the statement's minimum, the card's own
+   rule is worked out from it (its % of the balance on top of interest, or a flat % of the balance) and followed down. */
 const CARD_MIN_PCT=0.01, CARD_MIN_FLOOR=25;
 function cardMinNow(bal,apr){ bal=+bal||0; if(bal<=0) return 0; return Math.min(bal*(1+(apr||0)/1200), Math.max(CARD_MIN_FLOOR, bal*(apr||0)/1200 + bal*CARD_MIN_PCT)); }
-function cardMinPath(bal,apr,extra=0){ const r=(apr||0)/1200; let b=+bal||0, i=0, t=0; while(b>0.01&&i<1200){ i++; const int=b*r; let p=Math.max(CARD_MIN_FLOOR, int+b*CARD_MIN_PCT)+(extra||0); if(p>b+int) p=b+int; t+=int; b-=p-int; } return {months:i, interest:t}; }
+/* the card's minimum rule from the statement's minimum: interest + x% of the balance when it covers the interest, else a flat % of the balance */
+function cardMinRule(bal,apr,typed){ bal=+bal||0; const int=bal*(apr||0)/1200; if(!(typed>0)||!(bal>0)) return {plusInt:true, pct:CARD_MIN_PCT};
+  if(typed<=CARD_MIN_FLOOR+0.5) return {plusInt:true, pct:CARD_MIN_PCT};          /* sitting on the floor: the rule can't be read, use the usual one */
+  if(typed>int+0.005*bal) return {plusInt:true, pct:Math.min(0.05,(typed-int)/bal)};
+  if(typed>int*1.02) return {plusInt:false, pct:Math.min(0.10,typed/bal)};
+  return {plusInt:true, pct:CARD_MIN_PCT}; }   /* a minimum below the month's interest can't be the card's rule (promo rate or wrong APR) — use the usual one */
+function cardMinPath(bal,apr,extra=0,rule){ rule=rule||{plusInt:true,pct:CARD_MIN_PCT}; const r=(apr||0)/1200; let b=+bal||0, i=0, t=0;
+  while(b>0.01&&i<1200){ i++; const int=b*r; let p=Math.max(CARD_MIN_FLOOR, (rule.plusInt?int:0)+b*rule.pct)+(extra||0); if(p>b+int) p=b+int; t+=int; b-=p-int; }
+  return {months:b>0.01?Infinity:i, interest:t}; }
 function isRevolving(d){ return (d.type||"")==="card"; }
 /* how a debt's "today" is modeled: cards default to minimums-only unless the typed payment is clearly above the minimum (or the banker says fixed) */
 function debtPayMode(d){ if(!isRevolving(d)) return "fixed"; if(d.payMode==="fixed"||d.payMode==="min") return d.payMode; const mn=cardMinNow(d.balance,d.apr); const p=+d.pay||0; return (p>0 && mn>0 && p>mn*1.25) ? "fixed" : "min"; }
 function debtPath(d){ const bal=+d.balance||0; const extra=+d.extra||0; const mode=debtPayMode(d);
-  /* today's minimum: the one typed from the statement when there is one; otherwise estimated as interest + 1% of the balance.
-     (Held level, that estimate pays off in the same time whatever the balance — 4 yr 7 mo at 24.99% — so it's flagged as an estimate.) */
-  if(mode==="min"){ const apr=d.apr>0?+d.apr:(DEBT_TYPES.card.apr); const typed=+d.pay>0?+d.pay:0; const minNow=typed||cardMinNow(bal,apr); const p=minNow+extra; const m=Math.min(361,debtMonths(bal,apr,p)); const stmt=cardMinPath(bal,apr,extra);
-    return {mode, months:m, interest:isFinite(m)&&m<=360?p*m-bal:p*360, minNow, payUsed:p, stmt, minEst:!typed}; }
+  /* today's minimum: the one typed from the statement when there is one, otherwise estimated as interest + 1% of the balance; the payoff
+     follows that minimum DOWN as the balance falls (plus any extra the client pays on top) */
+  if(mode==="min"){ const apr=d.apr>0?+d.apr:(DEBT_TYPES.card.apr); const typed=+d.pay>0?+d.pay:0; const minNow=typed||cardMinNow(bal,apr);
+    const path=cardMinPath(bal,apr,extra,cardMinRule(bal,apr,typed));
+    return {mode, months:path.months, interest:isFinite(path.months)?path.interest:Infinity, minNow, payUsed:minNow+extra, minEst:!typed}; }
   const p=(+d.pay||0)+extra; if(!(p>0)) return {mode:"unknown", months:0, interest:0, payUsed:0};
   if(!(d.apr>0)) return {mode, months:Math.ceil(bal/p), interest:0, payUsed:p};
   const m=debtMonths(bal,+d.apr,p); if(!isFinite(m)||m>360) return {mode:"never", months:361, interest:p*360, payUsed:p, capped:true};   /* 30+ years: people who pay only the minimum usually keep using the card */
@@ -3707,7 +3717,7 @@ function computeAnalysis(c){
   const dMin = dPaths.filter(p=>p.mode==="min");
   const dMinCards = dMin.length, dMinInt = dMin.reduce((s,p)=>s+p.interest,0), dMinMonths = dMin.length?Math.max(...dMin.map(p=>p.months)):0, dMinBal = dMin.reduce((s,p)=>s+(+p.d.balance||0),0);
   const dMinEst = dMin.some(p=>p.minEst), dMinPay = dMin.reduce((s,p)=>s+(p.payUsed||0),0);
-  const dStmtMonths = dMin.length?Math.max(...dMin.map(p=>p.stmt?p.stmt.months:0)):0, dStmtInt = dMin.reduce((s,p)=>s+(p.stmt?p.stmt.interest:0),0);   /* the statement's shrinking-minimum path, for the footnote */
+  const dStmtMonths = 0, dStmtInt = 0;   /* (was the shrinking-minimum footnote — that path is now the main one) */
   const todayPath = dMinCards ? "minimum payments" : "today\u2019s path";
   if((second||fc) && !debts.length && !(cashOut>0)) return null;
   const prog=a.anProgram||"standard"; const fhaS=prog==="fha_streamline"&&!second;
@@ -3867,7 +3877,7 @@ function runAnalysis(){ { const n=$("anRateSrc"); if(n){ const t=rateSrcText(cur
       <div class="stat"><div class="v">${pct(r.a.anRate)}</div><div class="l">New rate after consolidating ${money(r.dBal)} of debt</div></div>
       ${r.extra>0?`<div class="stat highlight"><div class="v">${pct(r.pwEff)}</div><div class="l">Effective rate paying what they pay now \u2014 the ${r.a.anTerm}-yr rate that would cost the same total interest</div></div>`:""}
       <div class="stat"><div class="v">${r.debts.length}</div><div class="l">Debt${r.debts.length===1?"":"s"} wiped to zero at closing</div></div>
-      <div class="stat"><div class="v">${money(r.dInt)}</div><div class="l">Interest those debts would cost on their own${r.dMinCards?` \u2014 ${r.dMinCards} card${r.dMinCards>1?"s":""} paying today\u2019s minimum every month: ${yrsMo(r.dMinMonths)} to pay off${r.dStmtMonths>r.dMinMonths+12?` (on the statement\u2019s shrinking minimum: ${yrsMo(r.dStmtMonths)})`:""}${r.dMinEst?`<br><span style="color:var(--warn,#8F3223)">Minimum estimated (interest + 1% of the balance) \u2014 at the same APR every card comes out to the same payoff time. Type the statement\u2019s minimum in the debts table for this client\u2019s real figure.</span>`:""}`:""}</div></div>
+      <div class="stat"><div class="v">${money(r.dInt)}</div><div class="l">Interest those debts would cost on their own${r.dMinCards?` \u2014 ${r.dMinCards} card${r.dMinCards>1?"s":""} paying only the minimum as it shrinks with the balance: ${isFinite(r.dMinMonths)?yrsMo(r.dMinMonths):"never paid off"}${r.dMinEst?`<br><span style="color:var(--warn,#8F3223)">Minimum estimated (interest + 1% of the balance). Type the statement\u2019s minimum in the debts table for this client\u2019s real figure.</span>`:""}`:""}</div></div>
     </div>`:""}
   </div>
   <div class="panel"><h2>Pay what you pay now</h2>
@@ -4172,7 +4182,7 @@ function proposalSingleHTML(){
   if(r.prog==="va_irrrl"&&!r.second) benefits.push(r.vaExempt ? `<b>VA IRRRL</b> \u2014 typically no appraisal or income re-verification, and <b>no VA funding fee</b> \u2014 you\u2019re exempt` : `<b>VA IRRRL</b> \u2014 typically no appraisal or income re-verification, and the VA funding fee is just 0.5%${r.vaFF?" ("+money(r.vaFF)+", financed)":""}`);
   if((r.a.anPrepay||"yes")==="yes") benefits.push(`<b>No prepayment penalty</b> \u2014 pay extra, pay it off early, or refinance again whenever it makes sense, with no fee`);
   if(r.roll&&r.debts.length) benefits.push(`Pay off <b>${debtsPhrase(r.debts)} (${money(r.dBal)})</b> \u2014 balances paid to zero at closing`);
-  if(r.roll&&r.dMinCards&&isFinite(r.dMinMonths)&&(r.dMinMonths>r.n||r.dMinInt>r.dMinBal*0.3)) benefits.push(`Paying today\u2019s minimum (${r.dMinEst?"about ":""}${money(r.dMinPay)} a month) every month, ${r.dMinCards===1?"that card":"those "+r.dMinCards+" cards"} (${money(r.dMinBal)}) would take <b>${yrsMo(r.dMinMonths)}</b> and cost <b>${money(r.dMinInt)}</b> in interest${r.dStmtMonths>r.dMinMonths+24?` \u2014 and on the statement\u2019s shrinking minimum, <b>${yrsMo(r.dStmtMonths)}</b>`:""}. This loan puts an end date on it`);
+  if(r.roll&&r.dMinCards&&isFinite(r.dMinMonths)&&(r.dMinMonths>r.n||r.dMinInt>r.dMinBal*0.3)) benefits.push(`Paying only the minimum (${r.dMinEst?"about ":""}${money(r.dMinPay)} a month now, shrinking as the balance falls), ${r.dMinCards===1?"that card":"those "+r.dMinCards+" cards"} (${money(r.dMinBal)}) would take <b>${yrsMo(r.dMinMonths)}</b> and cost <b>${money(r.dMinInt)}</b> in interest. This loan puts an end date on it`);
   if(r.roll&&r.debts.length&&r.blended!=null&&r.a.anRate<r.blended) benefits.push(r.second
     ? `Replace a <b>${pct(r.blended)}</b> blended APR on those debts with one <b>${pct(r.a.anRate)}</b> ${r.secName}`
     : `Replace a <b>${pct(r.blended)}</b> blended rate across your mortgage and debts with one <b>${pct(r.a.anRate)}</b> loan`);
@@ -5293,7 +5303,7 @@ function programMatrix(c,snaps,recId){
   ${row("Total interest if you stay where you are",x=>money(x.h.todayInt))}
   ${row("Total interest with this option (minimum payments)",x=>money(x.h.newInt),x=>x.h.newInt===bestInt)}
   ${row("Mortgage paid off in",x=>x.r.second?(x.r.hideFirst?yrsMo(x.r.newSched.months)+" ("+x.r.secName+")":yrsMo(x.r.curMonths)+" (first) \u00b7 "+yrsMo(x.r.newSched.months)+" (second)"):yrsMo(x.r.newSched.months))}
-  ${anyDebts?row("Other debts paid off",x=>(x.r.roll||x.r.second)?"at closing":x.r.streamline?"":x.r.dMonthsUnknown?"depends on the payments you make":x.r.dMonths>0?(x.r.dMonthsEst?"about ":"")+yrsMo(x.r.dMonths)+" if you keep paying today\u2019s minimums":"\u2014"):""}
+  ${anyDebts?row("Other debts paid off",x=>(x.r.roll||x.r.second)?"at closing":x.r.streamline?"":x.r.dMonthsUnknown?"depends on the payments you make":x.r.dMonths>0?(x.r.dMonthsEst?"about ":"")+yrsMo(x.r.dMonths)+(x.r.dMinCards?" paying only the minimums":" at today\u2019s payments"):"\u2014"):""}
   ${comps.some(x=>x.r.secType==="heloc")?`<tr><td colspan="${comps.length+1}" class="hint" style="padding:6px 8px">HELOC columns are shown as a fixed monthly payment for comparison; HELOC rates are variable and payments may be interest-only during the draw period.</td></tr>`:""}
   ${anyPw?`<tr><td colspan="${comps.length+1}" style="background:var(--cream-soft,#F4EFE6);font-weight:700;padding:6px 8px">If you keep paying what you pay today (${money(comps[0].h.today)}/month) and put the difference toward the loan</td></tr>`:""}
   ${anyPw?row("Extra toward the loan each month",x=>x.p?money(x.p.extra):"\u2014"):""}
