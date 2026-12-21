@@ -531,3 +531,6 @@ table.ibx .xa{width:176px;text-align:right;white-space:nowrap}table.ibx .xa .btn
 #pipeTable .pa .arch-back:hover{border-color:var(--brand,#A53222)}#pipeTable .pa .qa .arch-btn{font-size:13px;filter:grayscale(1);opacity:.75}
 table.ibx-head th{padding:4px 8px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;text-align:left;border:0}table.ibx-head th.xc{width:34px}table.ibx-head th.xa{width:176px}
 .ibx-f9{display:inline-block;margin-top:3px;font-size:11.5px;background:#EEE9F8;color:#3E2A7A;border-radius:999px;padding:1px 9px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+/* VA recoupment on the savings analysis: two columns so it sits compactly under the lender comparison */
+.vr.vr-an{max-width:none;display:grid;grid-template-columns:1fr 1fr;column-gap:28px}
+@media (max-width:900px){.vr.vr-an{grid-template-columns:1fr}}
