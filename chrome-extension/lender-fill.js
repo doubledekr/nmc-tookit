@@ -228,7 +228,7 @@
   /* single-page apps: the form appears and disappears without a page load, so keep checking */
   /* On Optimal Blue the page sensor's NMC button is the only button: it offers this fill in its menu and uses these helpers for
      the page's dropdowns and number boxes (both scripts are this extension's, in the same page world). */
-  const ONE_BUTTON = /(^|\.)optimalblue\.com$/i.test(location.hostname);
+  const ONE_BUTTON = /(^|\.)optimalblue\.com$|(^|\.)pricing-scenarios\.pennymac\.com$/i.test(location.hostname);   /* Village, PennyMac: one NMC chip with Fill + Send rate */
   window.__nmcLF = { site: () => Object.keys(SITES).find(k => SITES[k].detect()) || null, open: () => { const k = window.__nmcLF.site(); if (k) onClick(SITES[k]); },
     choosePrime, typeNumber, stateName: v => STATE_NAMES[String(v || "").toUpperCase()] || null };
   const tick = () => { if (document.body && ensure() === false) clearInterval(timer); };

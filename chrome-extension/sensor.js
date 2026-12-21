@@ -11,7 +11,8 @@
   /* Village (Optimal Blue) shows its pricing inside frames — there the sensor also runs in frames, and a frame only gets a button
      when it holds a rate table */
   const OB = /(^|\.)optimalblue\.com$/i.test(location.hostname);
-  if ((window !== window.top && !OB) || window.__nmcSensor) return; window.__nmcSensor = true;
+  const PM = /(^|\.)pricing-scenarios\.pennymac\.com$/i.test(location.hostname);   /* PennyMac POWER+ pricing (inside the POWER+ page's frame) */
+  if ((window !== window.top && !OB && !PM) || window.__nmcSensor) return; window.__nmcSensor = true;
   const KNOWN = /(^|\.)(rocketpro\.com|force\.com|salesforce\.com|salesforce-setup\.com)$/i;   /* built-in handling there (Village / Optimal Blue: built-in Fill, sensor for rates) */
   if (KNOWN.test(location.hostname)) return;
   const HOST = location.hostname.replace(/^www\./, "");
@@ -315,6 +316,38 @@
     let n = 0; for (const x of y.rows){ if (curLock && x.q.lock === curLock + "-day lock") continue;   /* that one was just sent with its exact figures */
       const r = await send({ type: "nmc:quote", quote: Object.assign({}, x.q, { compareOnly: true, pulledAt: new Date().toISOString() }) }); if (r && r.ok) n++; }
     return n; }
+  /* ---- PennyMac POWER+ rate stack: Rate | Description (Pts / $) | Closing Costs | APR | P&I | MI Factor (% / $) | T&I | PITI | Cash to Close,
+     a tick box per rate. No loan amount on the page: it is the $ ÷ the points (and matches P&I at every rate). FHA: that total includes the
+     1.75% UFMIP financed, so the base loan is total ÷ 1.0175 when that comes out to whole dollars.
+     Price: negative points = a rebate = what NMC earns; positive = the client's points. Every ticked rate goes to the toolkit's banker-only
+     lender comparison; the first one ticked is put in use. */
+  function pmGrid(){ for (const t of document.querySelectorAll("table")){ const hs = ownHeads(t);
+      if (hs.some(h => /^rate/.test(h)) && hs.some(h => /pts \/ \$|points/.test(h)) && hs.some(h => /^p ?& ?i/.test(h))) return { t, hs }; } return null; }
+  function pmRead(){ const g = pmGrid(); if (!g) return null; const col = re => g.hs.findIndex(h => re.test(h));
+    const iR = col(/^rate/), iP = col(/pts \/ \$|points/), iC = col(/^closing costs/), iA = col(/^apr/), iPI = col(/^p ?& ?i/), iMI = col(/^mi factor/), iCash = col(/^cash to close/);
+    const pair = s => { const m = /(-?[\d.]+)\s*\/\s*(-?[\d,]+\.?\d*)/.exec(s || ""); return m ? [parseFloat(m[1]), parseFloat(m[2].replace(/,/g, ""))] : [null, null]; };
+    const cell = (r, i) => i >= 0 && r.children[i] ? T(r.children[i]) : "";
+    const rows = ownRows(g.t).filter(r => num(cell(r, iR)) > 0);
+    /* the loan: $ ÷ points on the row with the most points (the least rounding) */
+    let loan = 0, best = 0; rows.forEach(r => { const [pt, d] = pair(cell(r, iP)); if (pt && d && Math.abs(pt) > best){ best = Math.abs(pt); loan = Math.round(Math.abs(d / pt) * 100); } });
+    if (!(loan > 0)) return { err: "Couldn’t work out the loan amount from the PennyMac rate stack." };
+    const base = Math.round(loan / 1.0175), ufmip = Math.abs(base * 1.0175 - loan) <= 1 ? loan - base : 0;
+    const picked = rows.filter(r => !!r.querySelector("input[type=checkbox]:checked, [aria-checked=true], .Mui-checked, [data-checked=true]"));
+    if (!picked.length) return { err: "Tick a rate in the PennyMac rate stack first — every ticked rate is sent." };
+    return { rows: picked.map((r, i) => { const rate = num(cell(r, iR)), [pt, d] = pair(cell(r, iP)), pi = num(cell(r, iPI)), mi = pair(cell(r, iMI))[1] || 0;
+      const earn = d < 0 ? Math.round(-d) : 0, cost = d > 0 ? Math.round(d) : 0;
+      return { main: i === 0, q: { lender: "PennyMac", product: "FHA Streamline" , term: 30, rate, price: pt != null ? Math.round((100 - pt) * 1000) / 1000 : null,
+        payment: Math.round((pi + mi) * 100) / 100, mi: Math.round(mi * 100) / 100, loanAmount: loan, baseLoan: ufmip ? base : undefined,
+        costDollars: cost, totalFees: cost, closingCosts: num(cell(r, iC)) || undefined,   /* PennyMac's "Closing Costs" includes prepaids/escrow, not financed on a streamline — kept as information only */ apr: num(cell(r, iA)) || undefined, cashToClose: num(cell(r, iCash)),
+        comp: { lenderPaid: earn, basis: "price" }, fees: [], source: "pennymac" } }; }), loan, base: ufmip ? base : null, ufmip }; }
+  async function pmSend(){ const y = pmRead(); if (!y) return false; if (y.err){ toast(y.err, false); return true; }
+    const main = y.rows[0]; let sent = 0, client = "", err = "";
+    for (const x of y.rows.slice(1).concat([main])){ const q = Object.assign({}, x.q, { pulledAt: new Date().toISOString() }); if (x !== main) q.compareOnly = true;
+      const r = await send({ type: "nmc:quote", quote: q }); if (!r){ toast("Couldn’t reach the NMC Toolkit app — is it open?", false); return true; }
+      if (!r.ok){ err = r.error || "the toolkit said no"; continue; } sent++; client = r.client || client; }
+    if (!sent){ toast("Not sent: " + err, false); return true; }
+    const each = y.rows.map(x => x.q.rate.toFixed(3) + "% " + (x.q.comp.lenderPaid > 0 ? "NMC earns $" + x.q.comp.lenderPaid.toLocaleString() : x.q.costDollars > 0 ? "client pays $" + x.q.costDollars.toLocaleString() : "$0")).join(" · ");
+    closeAll(); toast(`Sent PennyMac to ${client}: ${each}. In use: ${main.q.rate.toFixed(3)}% · $${main.q.payment.toLocaleString()}/mo with MI on $${y.loan.toLocaleString()}` + (y.ufmip ? ` ($${y.base.toLocaleString()} + $${y.ufmip.toLocaleString()} UFMIP)` : "") + ".", true); return true; }
   async function sendQuote(q, rc){
     q.term = rc.term || q.term || 30; q.lender = rc.name || (OB ? "Village (Optimal Blue)" : HOST); q.fees = []; q.pulledAt = new Date().toISOString(); q.source = "recipe";
     const r = await send({ type: "nmc:quote", quote: q });
@@ -323,6 +356,7 @@
     const sv = await send({ type: "nmc:recipe", op: "save", host: HOST, kind: "rate", recipe: rc }); if (sv && sv.ok) recipe = Object.assign({}, recipe, { [rc.mode === "labels" ? "rateDetail" : "rate"]: rc, updated: (recipe && recipe.updated) || "today" });
     closeAll(); toast(`Sent ${q.rate.toFixed(3)}% · ${money(q.payment)}/mo${q.payCalc ? " (P&I worked out from the rate and loan amount — if a funding fee is financed on top, the payment will be a little higher)" : ""} to ${r.client}` + (r.warnings && r.warnings.length ? " — check the analysis: " + r.warnings[0] : "") + (sv && sv.ok ? ` ✓ Recipe saved for ${HOST}.` : " (Recipe not saved.)"), true); }
   async function quickRate(){
+    if (PM && pmGrid() && await pmSend()) return;   /* PennyMac rate stack */
     if (OB && obGrid()){ const y = obGridRead(); if (y){ if (y.err) return toast(y.err, false); return obSendRows(y.rows); } }   /* Village, every lock period */
     if (OB && obTable() && await obSend()) return;   /* Village results: built-in reader */
     await loadRecipe(); const R = recipe && recipe.rate;
@@ -604,17 +638,17 @@
     /* one NMC button per page: when the lender's pricing runs in an Optimal Blue frame (Village inside TPO Connect), the button lives
        in that frame — where the form and the rates are — and the page around it shows none */
     if (window === window.top && !OB && document.querySelector('iframe[src*="optimalblue.com"]')){ if (btn){ btn.remove(); btn = null; closeAll(); } return true; }
-    if (window !== window.top && !tables().length && !labelRate() && !(LF() && LF().site()) && formFields().length < 3){ if (btn){ btn.remove(); btn = null; } return true; }   /* Optimal Blue frame with nothing to read or fill */
+    if (window !== window.top && !tables().length && !labelRate() && !(PM && pmGrid()) && !(LF() && LF().site()) && formFields().length < 3){ if (btn){ btn.remove(); btn = null; } return true; }   /* Optimal Blue frame with nothing to read or fill */
     /* on every site the banker allowed: Grab is always there; rate / fill show when the page has a rate table / a form */
     if (!DOCK()) return true;
     if (!btn || !btn.isConnected){ btn = DOCK().add("nmc", { label: "NMC", title: "NMC Toolkit — grab info from this page, send a rate, or fill a form · drag the dots to move it", cls: "nmc-sn-btn", order: 10, onClick: () => openMenu() }); }
     return true; }
   function openMenu(){ if (menu || panel) return closeAll();
-        const r = tables().length > 0 || !!labelRate(), lf = !!(LF() && LF().site()), f = formFields().length >= 3;   /* lf: the built-in fill (Village) — same button now */
+        const r = tables().length > 0 || !!labelRate() || (PM && !!pmGrid()), lf = !!(LF() && LF().site()), f = formFields().length >= 3;   /* lf: the built-in fill (Village) — same button now */
         menu = document.createElement("div"); menu.className = "nmc-sn-panel";
         menu.style.cssText = `position:fixed;${SIDE};bottom:66px;z-index:2147483647;background:#fff;border:1px solid #D9D3C6;border-radius:10px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.2);font:13px system-ui`;
         const it = (a, t) => `<div data-a="${a}" style="padding:8px 12px;cursor:pointer;border-radius:6px" onmouseover="this.style.background='#F4EFE4'" onmouseout="this.style.background=''">${t}</div>`;
-        menu.innerHTML = it("grab", "Grab info from this page…") + (!OB && !r ? it("sf", "Open this lead in Salesforce") : "") + (r ? it("rate", OB && obGrid() ? "Send this rate — every lock period" : "Send the selected rate") : "") + (lf ? it("lf", "Fill this page from the toolkit") : "") + (f ? it("fill", lf ? "Fill with my own recipe…" : "Fill this form from the toolkit") : "")
+        menu.innerHTML = it("grab", "Grab info from this page…") + (!OB && !PM && !r ? it("sf", "Open this lead in Salesforce") : "") + (r ? it("rate", OB && obGrid() ? "Send this rate — every lock period" : PM && pmGrid() ? "Send the ticked rate(s) to the toolkit" : "Send the selected rate") : "") + (lf ? it("lf", "Fill this page from the toolkit") : "") + (f ? it("fill", lf ? "Fill with my own recipe…" : "Fill this form from the toolkit") : "")
           + (DOCK() && DOCK().moved() ? `<div data-a="home" style="padding:7px 12px 6px;margin-top:4px;border-top:1px solid #EEE7DA;cursor:pointer;border-radius:0 0 6px 6px;color:#8A8F9A;font-size:12px" onmouseover="this.style.background='#F4EFE4'" onmouseout="this.style.background=''">↺ Put the NMC button back in the corner</div>` : "");
         menu.onclick = e => { const a = e.target.dataset.a; if (a === "grab") { closeAll(); grabPanel(); } if (a === "rate") { closeAll(); quickRate(); } if (a === "fill") { closeAll(); fillPanel(); } if (a === "lf") { closeAll(); LF().open(); } if (a === "sf") { closeAll(); openInSF(); } if (a === "home") { closeAll(); DOCK().reset(); } };
         near(menu); document.body.appendChild(menu); }

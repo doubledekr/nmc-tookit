@@ -1772,7 +1772,7 @@ Discover 6,100 190 24.9"></textarea>
 <script>
 /* ============ Neighborhood Mortgage Banker Toolkit ============ */
 "use strict";
-const TOOLKIT_VERSION = "1.29.4";
+const TOOLKIT_VERSION = "1.29.5";
 const BOOKMARKLET_VERSION = "2";
 /* brand images from neighborhoodmc.com, cached as data URLs in settings so proposals embed them offline */
 const BRAND_ASSETS = {
@@ -3466,7 +3466,7 @@ function readAnalysisInputs(){ const c=cur(); if(!c) return;
     anCashOut:num($("anCashOut").value)||0, anSkip:+$("anSkip").value, anRoll:$("anRoll").value, anLien:$("anLien").value,
     anExtra:num($("anExtra")?$("anExtra").value:0)||0, rateSrc:c.analysis.rateSrc,
     anReal:!!($("anReal")&&$("anReal").checked), realWhen:c.analysis.realWhen, realSource:c.analysis.realSource,
-    anLoanAmt:c.analysis.anLoanAmt, anMiMo:c.analysis.anMiMo, anFinCharge:c.analysis.anFinCharge, lenderPay:c.analysis.lenderPay, lenderQuote:c.analysis.lenderQuote,
+    anLoanAmt:c.analysis.anLoanAmt, anLoanBase:c.analysis.anLoanBase, anMiMo:c.analysis.anMiMo, anFinCharge:c.analysis.anFinCharge, lenderPay:c.analysis.lenderPay, lenderQuote:c.analysis.lenderQuote,
     anAprTyped:$("anAprTyped")?(num($("anAprTyped").value)||null):c.analysis.anAprTyped, anProgram:$("anProgram")?$("anProgram").value:"standard", anMip:num($("anMip")?$("anMip").value:1.75)??1.75, anVaExempt:$("anVaExempt")?$("anVaExempt").value:(c.analysis.anVaExempt||"no"), anPrepay:$("anPrepay")?$("anPrepay").value:"yes",
     saved:c.analysis.saved, anEquity:$("anEquity")?$("anEquity").value:"hel", anDraw:num($("anDraw")?$("anDraw").value:10)||10,
     anX1:num($("anX1")?$("anX1").value:100), anX2:num($("anX2")?$("anX2").value:250), anX3:num($("anX3")?$("anX3").value:500),
