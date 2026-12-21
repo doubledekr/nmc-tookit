@@ -1,5 +1,5 @@
 /* NMC Toolkit — lender autofill.
-   On a lender pricing page (Rocket Pro "New Scenario", Village Capital's Optimal Blue quick price inside TPO Connect) this shows a
+   On a lender pricing page (Rocket Pro "New Scenario", Village Capital's Optimal Blue quick price inside TPO Connect, PennyMac POWER+ pricing scenarios) this shows a
    "Fill from NMC Toolkit" button. It asks the toolkit app on this computer for the client selected there, then types/selects like a
    person would. It fills and stops — it never clicks Price / Submit. Filled fields get a green outline, ones it couldn't fill amber.
    Each site is recognised by its form, not just its address, so it also works inside TPO Connect's pricing frame. */
@@ -59,6 +59,23 @@
     if (!o){ document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); label.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true })); await sleep(100); return false; }
     o.scrollIntoView({ block: "nearest" }); o.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); o.click(); await sleep(200);
     return pickOption([{ t: label.textContent }], wants, x => x.t) != null; }
+  /* react-select (PennyMac POWER+ pricing): the real value sits in <input type=hidden name=…>; the box opens on a left mousedown and its
+     options are #react-select-N-option-K. Pass the hidden input. wants ["__one"] = pick the only option there is (County once the ZIP is in). */
+  const rsParts = hid => { const box = hid.parentElement; const inp = box && box.querySelector('input[id^="react-select-"][id$="-input"]'); const n = inp && (/^react-select-(\d+)-input$/.exec(inp.id) || [])[1];
+    return { box, inp, n, ctl: inp ? (inp.closest('[class*="control"]') || inp.parentElement.parentElement) : box }; };
+  const rsText = hid => { const { box } = rsParts(hid); const sv = box && box.querySelector('[class*="singleValue"], [class*="single-value"]'); return sv ? sv.textContent : ""; };
+  async function chooseReact(hid, wants){ const P = rsParts(hid); if (!P.inp) return false;
+    const cur = () => [hid.value, rsText(hid)];
+    if (wants[0] !== "__one" && cur().some(v => v && pickOption([{ t: v }], wants, x => x.t))) return true;
+    const opts = () => [...document.querySelectorAll(`[id^="react-select-${P.n}-option-"]`)];
+    const open = () => { P.inp.focus(); P.ctl.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 })); };
+    open(); let list = await waitFor(() => opts().length ? opts() : null, 2500);
+    if (!list){ P.inp.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", code: "ArrowDown", keyCode: 40, bubbles: true, cancelable: true })); list = await waitFor(() => opts().length ? opts() : null, 1500); }
+    if (!list) return false;
+    const o = wants[0] === "__one" ? (list.length === 1 ? list[0] : null) : pickOption(list, wants, o => o.textContent);
+    if (!o){ P.inp.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", keyCode: 27, bubbles: true, cancelable: true })); P.inp.blur(); await sleep(100); return false; }
+    o.scrollIntoView({ block: "nearest" }); o.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 })); o.click(); await sleep(250);
+    return !!(hid.value || rsText(hid)) && (wants[0] === "__one" || cur().some(v => v && pickOption([{ t: v }], wants, x => x.t) != null) || norm(rsText(hid)) === norm(o.textContent)); }
   async function clickRadio(el){ if (!el.checked){ el.click(); await sleep(150); } if (!el.checked){ el.checked = true; el.dispatchEvent(new Event("change", { bubbles: true })); } return el.checked; }
 
   /* ---------- site definitions ----------
@@ -117,27 +134,55 @@
         ]; },
     },
   };
+  /* PennyMac POWER+ (pricing-scenarios.pennymac.com, inside the POWER+ page's frame). FHA Streamline = Mortgage Type FHA, Loan Purpose
+     Rate / Term Refinance, then Document Type "Streamline" (the page only offers Streamline once the first two are set). No name boxes on this
+     form, so nothing personal goes in beyond what prices the loan. */
   const STATE_NAMES = { AL:"Alabama",AK:"Alaska",AZ:"Arizona",AR:"Arkansas",CA:"California",CO:"Colorado",CT:"Connecticut",DE:"Delaware",DC:"District of Columbia",FL:"Florida",GA:"Georgia",HI:"Hawaii",ID:"Idaho",IL:"Illinois",IN:"Indiana",IA:"Iowa",KS:"Kansas",KY:"Kentucky",LA:"Louisiana",ME:"Maine",MD:"Maryland",MA:"Massachusetts",MI:"Michigan",MN:"Minnesota",MS:"Mississippi",MO:"Missouri",MT:"Montana",NE:"Nebraska",NV:"Nevada",NH:"New Hampshire",NJ:"New Jersey",NM:"New Mexico",NY:"New York",NC:"North Carolina",ND:"North Dakota",OH:"Ohio",OK:"Oklahoma",OR:"Oregon",PA:"Pennsylvania",RI:"Rhode Island",SC:"South Carolina",SD:"South Dakota",TN:"Tennessee",TX:"Texas",UT:"Utah",VT:"Vermont",VA:"Virginia",WA:"Washington",WV:"West Virginia",WI:"Wisconsin",WY:"Wyoming" };
+  SITES.pennymac = {
+    name: "PennyMac POWER+",
+    detect: () => document.querySelector('input[type=hidden][name="mortgageType"]') && document.querySelector('input[name="baseLoanAmount"]') && document.querySelector('input[name="loanOfficerNmlsId"]'),
+    steps: p => { const hid = n => rq(`input[type=hidden][name="${n}"]`), inp = n => rq(`input[name="${n}"]:not([type=hidden])`), a = p.address || {}, SL = FHA(p);
+      const money = v => has(v) ? String(Math.round(+v)) : null;
+      return [
+        { label: "Postal code", find: inp("postalCode"), kind: "text", value: a.zip, settle: 1200 },
+        { label: "State", find: hid("state"), kind: "react", value: a.state ? [a.state, STATE_NAMES[a.state] || a.state] : null, wait: 2500 },
+        { label: "County", find: hid("county"), kind: "react", value: ["__one"], wait: 2500, quiet: true },
+        { label: "Property type", find: hid("propertyType"), kind: "react", value: ["Single Family", "SFR", "Detached", "1 Unit"], optional: true },
+        { label: "Occupancy", find: hid("occupancyType"), kind: "react", value: ["Primary Residence", "Primary", "Owner Occupied"] },
+        { label: "Mortgage type", find: hid("mortgageType"), kind: "react", value: SL ? ["FHA"] : p.currentLoanType ? [p.currentLoanType] : null, settle: 600 },
+        { label: "Loan purpose", find: hid("loanPurpose"), kind: "react", value: CASH(p) ? ["Cash-Out Refinance", "Cash Out Refinance"] : ["Rate / Term Refinance", "Rate/Term Refinance", "NoCash-Out Refinance"], settle: 900 },
+        { label: "Document type", find: hid("documentType"), kind: "react", value: ["Streamline"], skip: !SL, wait: 2500, settle: 900, recheck: true },
+        { label: "Credit score", find: inp("FICO"), kind: "text", value: has(p.fico) ? String(Math.round(+p.fico)) : null },
+        { label: "Total debt ratio", find: inp("debtRatio"), kind: "text", value: SL ? "0" : null, skip: !SL },
+        { label: "Base loan amount", find: inp("baseLoanAmount"), kind: "text", value: money(p.balance) },
+        { label: "Estimated value", find: inp("estimatedValue"), kind: "text", value: money(p.value), wait: 1500, optional: !SL },
+        { label: "Appraised value", find: inp("appraisedValue"), kind: "text", value: money(p.value), optional: true },
+        { label: "Lock days", find: hid("lockDays"), kind: "react", value: ["30", "30 Days"] },
+        { label: "Broker compensation type", find: hid("brokerCompensationType"), kind: "react", value: ["Lender Paid", "Lender"] },
+      ]; },
+  };
   const PRODUCTS = [["va_irrrl", "VA Streamline (IRRRL)"], ["refi", "Refinance — rate & term"], ["cashout", "Cash-out refinance"], ["fha_streamline", "FHA Streamline"]];
 
   async function runFill(site, p){ clearMarks(); const done = [], need = [];
     for (const st of site.steps(p)){ if (st.skip) continue;
       if (!has(st.value) || (Array.isArray(st.value) && !st.value.length)){ const el = st.find(); if (el && visible(el)) mark(el.closest("p-select") || el, false); need.push(st.label); continue; }
-      const shown = e => visible(st.kind === "radio" ? (e.closest(".sprk-b-SelectionContainer") || e.parentElement) : e);   /* styled radios hide the real input */
+      const shown = e => visible(st.kind === "radio" ? (e.closest(".sprk-b-SelectionContainer") || e.parentElement) : st.kind === "react" ? e.parentElement : e);   /* styled radios / react-select hide the real input */
       const el = await waitFor(() => { const e = st.find(); return e && shown(e) ? e : null; }, st.wait || 1200);
       if (!el){ if (!st.optional) need.push(st.label); continue; }
       let ok = false;
       try { ok = st.kind === "text" ? await typeText(el, st.value) : st.kind === "number" ? await typeNumber(el, st.value) : st.kind === "native" ? await chooseNative(el, st.value)
-        : st.kind === "prime" ? await choosePrime(el, st.value) : st.kind === "radio" ? await clickRadio(el) : false; } catch (e) { ok = false; }
-      const box = st.kind === "radio" ? (el.closest("fieldset") || el.parentElement) : el;
+        : st.kind === "prime" ? await choosePrime(el, st.value) : st.kind === "react" ? await chooseReact(el, st.value) : st.kind === "radio" ? await clickRadio(el) : false; } catch (e) { ok = false; }
+      const box = st.kind === "radio" ? (el.closest("fieldset") || el.parentElement) : st.kind === "react" ? el.parentElement : el;
+      if (!ok && st.quiet && st.kind === "react" && el.value){ continue; }   /* e.g. County: the page already chose it from the ZIP */
       mark(box, ok); (ok ? done : need).push(st.label);
       if (ok && st.settle) await sleep(st.settle); }   /* e.g. Village rebuilds the Loan Purpose list after Loan Type changes */
     /* last look: a dropdown the page reset behind our back (Village puts Loan Purpose back to "Purchase" after other boxes change) is set again */
-    for (const st of site.steps(p)){ if (st.skip || !st.recheck || !has(st.value)) continue; const el = st.find(); if (!el || !visible(el)) continue;
-      const lab = el.querySelector && el.querySelector(".p-select-label"); const cur = norm(lab ? lab.textContent : el.value || "");
+    for (const st of site.steps(p)){ if (st.skip || !st.recheck || !has(st.value)) continue; const el = st.find(); if (!el || !visible(st.kind === "react" ? el.parentElement : el)) continue;
+      const lab = el.querySelector && el.querySelector(".p-select-label"); const cur = norm(lab ? lab.textContent : st.kind === "react" ? rsText(el) : el.value || "");
       if (st.value.some(w => norm(w) === cur)) continue;
-      let ok = false; for (let i = 0; i < 2 && !ok; i++){ await sleep(300); try { ok = await choosePrime(el, st.value); } catch (e) {} }
-      mark(el, ok); const di = done.indexOf(st.label), ni = need.indexOf(st.label);
+      const pick = st.kind === "react" ? chooseReact : choosePrime;
+      let ok = false; for (let i = 0; i < 2 && !ok; i++){ await sleep(300); try { ok = await pick(el, st.value); } catch (e) {} }
+      mark(st.kind === "react" ? el.parentElement : el, ok); const di = done.indexOf(st.label), ni = need.indexOf(st.label);
       if (ok){ if (ni >= 0) need.splice(ni, 1); if (di < 0) done.push(st.label); } else { if (di >= 0) done.splice(di, 1); if (ni < 0) need.push(st.label + " (the page keeps changing it — set it by hand)"); } }
     return { done, need }; }
 
@@ -160,6 +205,7 @@
     const p = r.client; let prod = PRODUCTS.some(x => x[0] === p.product) ? p.product : (p.product === "fc" ? "cashout" : "refi");
     /* a VA lead prices as a VA streamline unless the analysis says cash-out */
     if (prod === "refi" && /^va$/i.test(String(p.currentLoanType || "").trim())) prod = "va_irrrl";
+    if (prod === "refi" && /^fha$/i.test(String(p.currentLoanType || "").trim())) prod = "fha_streamline";   /* an FHA lead prices as an FHA streamline the same way */
     const pn = showPanel(`<div style="font-weight:700;color:#A53222;font-size:14px">${esc(p.name || "Client")}</div>
       <div style="color:#5C616E;margin:2px 0 8px">Balance ${money(p.balance)} · FICO ${esc(p.fico || "—")} · ${esc(site.name)}</div>
       <label style="font-size:12px;color:#5C616E">Fill as <span style="opacity:.8">(from the ${p.productFrom === "proposal" ? "proposal" : "savings analysis"})</span></label>
