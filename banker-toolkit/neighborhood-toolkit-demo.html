@@ -1782,7 +1782,7 @@ Discover 6,100 190 24.9"></textarea>
 <script>
 /* ============ Neighborhood Mortgage Banker Toolkit ============ */
 "use strict";
-const TOOLKIT_VERSION = "1.30.7";
+const TOOLKIT_VERSION = "1.30.8";
 const BOOKMARKLET_VERSION = "2";
 /* brand images from neighborhoodmc.com, cached as data URLs in settings so proposals embed them offline */
 const BRAND_ASSETS = {
@@ -2546,11 +2546,12 @@ async function fetchAVM(){ const c=cur(); if(!c){ toast("Pick a client first"); 
 /* FHA / VA clients: one click runs the streamline at a set drop from today's rate (nearest eighth) */
 const round8=x=>Math.round(x*8)/8;
 function renderStreamQuick(c){ const el=$("streamQuick"); if(!el) return;
-  const ok=c&&!c.freeClear&&c.rate>0&&c.balance>0&&(c.loanType==="VA"||c.loanType==="FHA"); el.style.display=ok?"block":"none"; if(!ok){ el.innerHTML=""; return; }
-  const prog=c.loanType==="VA"?"VA IRRRL":"FHA Streamline"; const n=c.monthsLeft||360; const curPI=c.payment>0?c.payment:pmt(c.balance,c.rate,n);
-  const chip=(d,main)=>{ const r=round8(c.rate-d); const np=pmt(c.balance+(c.loanType==="FHA"?Math.round(c.balance*0.0175):0),r,360); const sv=curPI-np;
+  const qb=c?(c.origAmount>0?c.origAmount:c.balance):0;   /* v1.30.8 (Dave): the quick look is figured on the original loan amount, not the balance owed */
+  const ok=c&&!c.freeClear&&c.rate>0&&qb>0&&(c.loanType==="VA"||c.loanType==="FHA"); el.style.display=ok?"block":"none"; if(!ok){ el.innerHTML=""; return; }
+  const prog=c.loanType==="VA"?"VA IRRRL":"FHA Streamline"; const n=c.monthsLeft||360; const curPI=c.payment>0?c.payment:(origPI(c)||pmt(qb,c.rate,n)); const qfee=c.loanType==="FHA"?0.0175:0.005;
+  const chip=(d,main)=>{ const r=round8(c.rate-d); const np=pmt(qb+Math.round(qb*qfee),r,360); const sv=curPI-np;
     return `<button class="${main?"btn small":"chip"}" onclick="quickStreamline(${d})" title="Run the ${prog} at ${pct(r)}">${main?prog+" at "+pct(r)+" (\u00bd below)":d+" below \u2192 "+pct(r)}${main&&sv>0?` <span style="opacity:.8">\u2248 ${money(sv)}/mo less P&amp;I</span>`:""}</button>`; };
-  el.innerHTML=`<div style="background:var(--cream-soft);border:1px solid #E2DCCF;border-radius:10px;padding:8px 12px"><div class="hint" style="margin-bottom:6px"><b>${prog} quick look</b> \u2014 rate-and-term, no appraisal; the ${c.loanType==="VA"?"0.5% net tangible benefit":"net tangible benefit"} test wants about \u00bd% off today\u2019s ${pct(c.rate)}.</div><div class="chiprow">${chip(0.5,true)}${chip(0.25)}${chip(0.75)}${chip(1)}</div></div>`; }
+  el.innerHTML=`<div style="background:var(--cream-soft);border:1px solid #E2DCCF;border-radius:10px;padding:8px 12px"><div class="hint" style="margin-bottom:6px"><b>${prog} quick look</b> \u2014 rate-and-term, no appraisal; the ${c.loanType==="VA"?"0.5% net tangible benefit":"net tangible benefit"} test wants about \u00bd% off today\u2019s ${pct(c.rate)}.</div><div class="chiprow">${chip(0.5,true)}${chip(0.25)}${chip(0.75)}${chip(1)}</div><div class="hint" style="margin-top:6px">Rough: today\u2019s P&amp;I ${money(curPI)} vs a new 30-year loan of ${money(qb)} (${c.origAmount>0?"the original loan amount":"the balance"}) + ${c.loanType==="FHA"?"1.75% MIP":"0.5% funding fee"}. Real pricing replaces it.</div></div>`; }
 function quickStreamline(delta){ const c=cur(); if(!c||!(c.rate>0)) return;
   const m=c.loanType==="VA"?"va":"fha"; go("analysis"); setMode(m);
   const a=c.analysis; a.anRate=round8(c.rate-delta); a.rateSrc={type:"manual",when:todayStr(),note:delta+" below current"}; if(!a.anTerm) a.anTerm=30;
@@ -2936,6 +2937,7 @@ function renderAnVaRecoup(r){ const box=$("anVaRecoup"); if(!box) return; const 
       ${over!=null||comp!=null?`<br>NMC earns: ${comp!=null?money(comp)+" from the rate":""}${comp!=null&&over!=null?" + ":""}${over!=null?money(over)+" Section A above the "+money(v.aMin)+" minimum":""}${comp!=null&&over!=null?` = <b>${money(comp+over)}</b>`:""}.`:""}</div>
     <div class="btnrow" style="margin-top:8px"><button class="btn ghost small" onclick="anVaReset()">Reset to the lender minimum and pricing P&amp;I</button></div></div>`;
   box.querySelectorAll("[data-avr]").forEach(i=>{
+    i.addEventListener("focus",()=>{ setTimeout(()=>{ try{ i.select(); }catch(e){} },0); });   /* click in and type: replaces the number */
     i.addEventListener("input",()=>{ const x=vrEval(i.value); i.classList.toggle("bad", Number.isNaN(x)); });
     i.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); i.blur(); } });
     i.addEventListener("change",()=>{ const x=vrEval(i.value); if(Number.isNaN(x)) return; const st=c.vaRecoup=c.vaRecoup||{}; const k=i.dataset.avr;
@@ -3629,6 +3631,8 @@ window.nmcRealQuote=function(q){ try{ q=q||{};
   let rate=+q.rate; const nT=([10,15,20,25,30].includes(term)?term:(a.anTerm||30))*12;
   if(+q.adjustedRate>0){ const off=x=>Math.abs(pmt(+q.loanAmount,x,nT)-(+q.payment)); rate = off(+q.adjustedRate)<=off(+q.rate) ? +q.adjustedRate : +q.rate; }
   a.anRate=rate; if([10,15,20,25,30].includes(term)) a.anTerm=term;
+  { const prod=String(q.product||""); if(a.anLien!=="second"&&a.anLien!=="fc"){ if(/IRRRL|rate reduction/i.test(prod)) a.anProgram="va_irrrl"; else if(/streamline/i.test(prod)&&/FHA/i.test(prod+" "+(c.loanType||""))) a.anProgram="fha_streamline"; }
+    if(c.vaRecoup) delete c.vaRecoup.newPIx; }
   a.anLoanAmt=+q.loanAmount; a.anLoanBase=(+q.baseLoan>0&&+q.baseLoan<+q.loanAmount)?+q.baseLoan:null;   /* Village: base loan before a financed funding fee */
   a.anCosts=Math.round((+q.totalFees||0)*100)/100; a.anMiMo=+q.mi||0; a.lenderPay=+q.payment; delete a.anNewPay;
   a.anFinCharge = (q.fees&&q.fees.length) ? lenderFinanceCharge(q.fees) : null;   /* no itemized fees (a taught site): APR comes from the page or the usual estimate */
@@ -3907,7 +3911,8 @@ function computeAnalysis(c){
   const intSavedMin = curPathInterest - newSched.interest;
   /* VA recoupment on the same numbers the proposal uses: P&I today vs the new P&I (no escrow, no MI) */
   let vr=null; if(vrIn){ const tc=vrIn.d.curPIx>0?+vrIn.d.curPIx:null, tn=vrIn.d.newPIx>0?+vrIn.d.newPIx:null;   /* typed on the recoupment panel: used for the recoupment only */
-    const cP=tc??Math.round(curPay*100)/100, nP=tn??Math.round(newPay*100)/100; const diff=Math.round((cP-nP)*100)/100; const r0=vrCalc(Object.assign({}, vrIn.d, {A:vrIn.A, curPI:cP, newPI:nP})); r0.curPI=cP; r0.newPI=nP; r0.curTyped=tc!=null; r0.newTyped=tn!=null;
+    const lp=(a.anReal&&a.lenderPay>0)?Math.round((+a.lenderPay-((a.anMiMo>0)?+a.anMiMo:0))*100)/100:null;   /* the exact P&I the lender shows (Rocket's includes its funding fee) */
+    const cP=tc??Math.round(curPay*100)/100, nP=tn??lp??Math.round(newPay*100)/100; const diff=Math.round((cP-nP)*100)/100; const r0=vrCalc(Object.assign({}, vrIn.d, {A:vrIn.A, curPI:cP, newPI:nP})); r0.curPI=cP; r0.newPI=nP; r0.curTyped=tc!=null; r0.newTyped=tn!=null;
     vr=Object.assign(r0,{A:vrIn.A, aMin:vrIn.min, lender:vrIn.lender, aDefault:vrIn.aDefault, financed:vrIn.financed, add:vrAdd, ff:vrFF, lenderLoan:lenderAmt||0, diff}); }
   return {vr,vrAdd,vrFF,rocketFee,vaFF,vaExempt:vaIrrrl&&vaExempt,dMinEst,dMinPay,secType,secName,hideFirst,warnings,curMonthsSrc,allInNow,allInNew,intSavedPW,intSavedMin,dNeverOff,dStmtMonths,dStmtInt,apr,aprEst,aprSrc,miMo,lenderAmt,newPcalc,fc,noc,newEscrow,ltv,ladder,cust,escrowEst,escrowIsEst,pitiNow,pitiNew,second,heloc,drawYrs,ioPay,afterDrawPay,curPay,curMonths,curSched,roll,cashOut,streamline,debts,dBal,dPay,dInt,dMonths,dMonthsEst,dMonthsUnknown,dExtra,dNoApr,newP,n,newPay,newSched,outlayNow,saveMo,blended,extra,pw,pwEff,skipCash,skipN,prog,fhaS,mipAmt,escrow,curPathInterest,newPayTyped,dPaths,dPayEst,dMinCards,dMinInt,dMinMonths,dMinBal,todayPath,a};
 }
