@@ -1782,7 +1782,7 @@ Discover 6,100 190 24.9"></textarea>
 <script>
 /* ============ Neighborhood Mortgage Banker Toolkit ============ */
 "use strict";
-const TOOLKIT_VERSION = "1.30.5";
+const TOOLKIT_VERSION = "1.30.6";
 const BOOKMARKLET_VERSION = "2";
 /* brand images from neighborhoodmc.com, cached as data URLs in settings so proposals embed them offline */
 const BRAND_ASSETS = {
@@ -2922,25 +2922,25 @@ function renderAnVaRecoup(r){ const box=$("anVaRecoup"); if(!box) return; const 
   const over=v.aMin!=null?Math.max(0,v.A-v.aMin):null;
   const res = v.status==="incomplete" ? `<div class="hint">Run the analysis to see the recoupment.</div>` : vrResultHTML(v);
   box.innerHTML=`<div class="panel" style="margin:0 0 10px"><h2 style="margin-bottom:4px">VA recoupment <span class="hint" style="display:inline;font-size:12px">\u2014 banker only, never on the proposal</span></h2>
-    <div class="hint" style="margin:0 0 8px">The fees only change the months to recoup. The new P&amp;I is the exact number from the lender\u2019s pricing, or from what you enter above \u2014 the fees are never added to it. Any box takes a sum, e.g. <b>1595+905</b>.</div>
+    <div class="hint" style="margin:0 0 8px">Same math as Rocket\u2019s VA IRRRL Fee Recoupment Calculator: (Sections A+B+C+E+H \u2212 funding fee \u2212 credit) \u00f7 (current P&amp;I \u2212 new P&amp;I), 36 months or less passes. The fees are never added to the new P&amp;I. Any box takes a sum, e.g. <b>1595+905</b>.</div>
     <div class="vr vr-an">${VR_AN.map(([k,lab,hint])=>{ const ph = k==="A"&&v.aMin!=null ? "$"+v.aMin.toLocaleString()+" \u2014 "+esc(v.lender)+" minimum" : "$0.00";
       const val = k==="A" ? (d.A!=null?vrMoney(+d.A):(v.aMin!=null?vrMoney(v.aMin):"")) : (d[k]!=null?vrMoney(+d[k]):"");
       return `<div class="vrrow"><label for="anvr-${k}">${esc(lab)}${k==="A"&&v.aDefault?` <span class="tag-flat" style="font-weight:400">${esc(v.lender)} minimum</span>`:""}</label><input type="text" inputmode="decimal" autocomplete="off" id="anvr-${k}" data-avr="${k}" placeholder="${ph}" value="${val}"><div class="hint">${esc(hint)}</div></div>`; }).join("")}
       <div class="vrrow ro"><label>Total of the fees</label><div class="v">${vrMoney(v.total)}</div></div>
-      <div class="vrrow ro"><label>Current P&amp;I</label><div class="v">${vrMoney(v.curPI??(r.curPay))}</div></div>
-      <div class="vrrow ro"><label>New P&amp;I</label><div class="v">${vrMoney(r.newPay)}</div></div>
+      <div class="vrrow"><label for="anvr-curPIx">P&amp;I from the current mortgage statement</label><input type="text" inputmode="decimal" autocomplete="off" id="anvr-curPIx" data-avr="curPIx" value="${vrMoney(v.curPI)}"><div class="hint">${v.curTyped?"Typed by you \u2014 clear it to go back to the client\u2019s P&amp;I.":"From the client\u2019s current P&amp;I. Type over it if the statement differs."}</div></div>
+      <div class="vrrow"><label for="anvr-newPIx">P&amp;I on the new mortgage</label><input type="text" inputmode="decimal" autocomplete="off" id="anvr-newPIx" data-avr="newPIx" value="${vrMoney(v.newPI)}"><div class="hint">${v.newTyped?"Typed by you \u2014 clear it to go back to the pricing\u2019s P&amp;I.":(v.lenderLoan?"The exact P&amp;I from "+esc(v.lender||"the lender")+"\u2019s pricing.":"From the loan and rate above.")+" Type over it to use your own."}</div></div>
       <div class="vrrow ro"><label>P&amp;I differential</label><div class="v">${vrMoney(v.diff)}</div></div>
       <div class="vrrow ro"><label>Months to recoup</label><div class="v"><b>${v.months==null?"\u2014":v.months.toFixed(1)}</b></div></div></div>
     ${res}
-    <div class="hint" style="margin-top:8px">${v.lenderLoan?`New P&amp;I ${money(r.newPay)} is ${esc(v.lender||"the lender")}\u2019s own number for its ${money(v.lenderLoan)} loan.`:`No lender quote in use \u2014 the new P&amp;I comes from the loan, rate and costs entered above.`}
+    <div class="hint" style="margin-top:8px">${v.curTyped||v.newTyped?"A P&amp;I typed here is used for the recoupment only \u2014 the proposal keeps its own numbers.":""}
       ${over!=null||comp!=null?`<br>NMC earns: ${comp!=null?money(comp)+" from the rate":""}${comp!=null&&over!=null?" + ":""}${over!=null?money(over)+" Section A above the "+money(v.aMin)+" minimum":""}${comp!=null&&over!=null?` = <b>${money(comp+over)}</b>`:""}.`:""}</div>
-    <div class="btnrow" style="margin-top:8px"><button class="btn ghost small" onclick="anVaReset()">Reset to the lender minimum</button></div></div>`;
+    <div class="btnrow" style="margin-top:8px"><button class="btn ghost small" onclick="anVaReset()">Reset to the lender minimum and pricing P&amp;I</button></div></div>`;
   box.querySelectorAll("[data-avr]").forEach(i=>{
     i.addEventListener("input",()=>{ const x=vrEval(i.value); i.classList.toggle("bad", Number.isNaN(x)); });
     i.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); i.blur(); } });
     i.addEventListener("change",()=>{ const x=vrEval(i.value); if(Number.isNaN(x)) return; const st=c.vaRecoup=c.vaRecoup||{}; const k=i.dataset.avr;
-      if(x==null){ delete st[k]; } else st[k]=x; delete st.curPI; delete st.newPI; save(); runAnalysis(); }); }); }
-function anVaReset(){ const c=cur(); if(!c) return; const st=c.vaRecoup=c.vaRecoup||{}; delete st.A; save(); runAnalysis(); }
+      if(x==null||((k==="curPIx"||k==="newPIx")&&!(x>0))){ delete st[k]; } else st[k]=x; delete st.curPI; delete st.newPI; save(); runAnalysis(); }); }); }
+function anVaReset(){ const c=cur(); if(!c) return; const st=c.vaRecoup=c.vaRecoup||{}; delete st.A; delete st.curPIx; delete st.newPIx; save(); runAnalysis(); }
 function vrResultHTML(r){
   if(r.status==="incomplete") return `<div class="hint" style="margin-top:10px">Enter the current and new P&amp;I to see the recoupment.</div>`;
   if(r.status==="nosave") return `<div class="loancheck warn"><div class="t">No P&amp;I savings to recoup with</div>The new P&amp;I isn’t lower than the current P&amp;I, so the costs can’t be recouped. (Rocket’s calculator gives a misleading answer here.)</div>`;
@@ -3905,7 +3905,8 @@ function computeAnalysis(c){
   const intSavedPW = isFinite(pw.interest) ? curPathInterest - pw.interest : 0;
   const intSavedMin = curPathInterest - newSched.interest;
   /* VA recoupment on the same numbers the proposal uses: P&I today vs the new P&I (no escrow, no MI) */
-  let vr=null; if(vrIn){ const diff=Math.round((curPay-newPay)*100)/100; const r0=vrCalc(Object.assign({}, vrIn.d, {A:vrIn.A, curPI:Math.round(curPay*100)/100, newPI:Math.round(newPay*100)/100}));
+  let vr=null; if(vrIn){ const tc=vrIn.d.curPIx>0?+vrIn.d.curPIx:null, tn=vrIn.d.newPIx>0?+vrIn.d.newPIx:null;   /* typed on the recoupment panel: used for the recoupment only */
+    const cP=tc??Math.round(curPay*100)/100, nP=tn??Math.round(newPay*100)/100; const diff=Math.round((cP-nP)*100)/100; const r0=vrCalc(Object.assign({}, vrIn.d, {A:vrIn.A, curPI:cP, newPI:nP})); r0.curPI=cP; r0.newPI=nP; r0.curTyped=tc!=null; r0.newTyped=tn!=null;
     vr=Object.assign(r0,{A:vrIn.A, aMin:vrIn.min, lender:vrIn.lender, aDefault:vrIn.aDefault, financed:vrIn.financed, add:vrAdd, ff:vrFF, lenderLoan:lenderAmt||0, diff}); }
   return {vr,vrAdd,vrFF,rocketFee,vaFF,vaExempt:vaIrrrl&&vaExempt,dMinEst,dMinPay,secType,secName,hideFirst,warnings,curMonthsSrc,allInNow,allInNew,intSavedPW,intSavedMin,dNeverOff,dStmtMonths,dStmtInt,apr,aprEst,aprSrc,miMo,lenderAmt,newPcalc,fc,noc,newEscrow,ltv,ladder,cust,escrowEst,escrowIsEst,pitiNow,pitiNew,second,heloc,drawYrs,ioPay,afterDrawPay,curPay,curMonths,curSched,roll,cashOut,streamline,debts,dBal,dPay,dInt,dMonths,dMonthsEst,dMonthsUnknown,dExtra,dNoApr,newP,n,newPay,newSched,outlayNow,saveMo,blended,extra,pw,pwEff,skipCash,skipN,prog,fhaS,mipAmt,escrow,curPathInterest,newPayTyped,dPaths,dPayEst,dMinCards,dMinInt,dMinMonths,dMinBal,todayPath,a};
 }
