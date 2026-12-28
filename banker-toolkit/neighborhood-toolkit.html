@@ -1782,7 +1782,7 @@ Discover 6,100 190 24.9"></textarea>
 <script>
 /* ============ Neighborhood Mortgage Banker Toolkit ============ */
 "use strict";
-const TOOLKIT_VERSION = "1.30.4";
+const TOOLKIT_VERSION = "1.30.5";
 const BOOKMARKLET_VERSION = "2";
 /* brand images from neighborhoodmc.com, cached as data URLs in settings so proposals embed them offline */
 const BRAND_ASSETS = {
@@ -2922,7 +2922,7 @@ function renderAnVaRecoup(r){ const box=$("anVaRecoup"); if(!box) return; const 
   const over=v.aMin!=null?Math.max(0,v.A-v.aMin):null;
   const res = v.status==="incomplete" ? `<div class="hint">Run the analysis to see the recoupment.</div>` : vrResultHTML(v);
   box.innerHTML=`<div class="panel" style="margin:0 0 10px"><h2 style="margin-bottom:4px">VA recoupment <span class="hint" style="display:inline;font-size:12px">\u2014 banker only, never on the proposal</span></h2>
-    <div class="hint" style="margin:0 0 8px">These fees are financed into the loan, so the payment, savings and proposal below change with them. Any box takes a sum, e.g. <b>1595+905</b>.</div>
+    <div class="hint" style="margin:0 0 8px">The fees only change the months to recoup. The new P&amp;I is the exact number from the lender\u2019s pricing, or from what you enter above \u2014 the fees are never added to it. Any box takes a sum, e.g. <b>1595+905</b>.</div>
     <div class="vr vr-an">${VR_AN.map(([k,lab,hint])=>{ const ph = k==="A"&&v.aMin!=null ? "$"+v.aMin.toLocaleString()+" \u2014 "+esc(v.lender)+" minimum" : "$0.00";
       const val = k==="A" ? (d.A!=null?vrMoney(+d.A):(v.aMin!=null?vrMoney(v.aMin):"")) : (d[k]!=null?vrMoney(+d[k]):"");
       return `<div class="vrrow"><label for="anvr-${k}">${esc(lab)}${k==="A"&&v.aDefault?` <span class="tag-flat" style="font-weight:400">${esc(v.lender)} minimum</span>`:""}</label><input type="text" inputmode="decimal" autocomplete="off" id="anvr-${k}" data-avr="${k}" placeholder="${ph}" value="${val}"><div class="hint">${esc(hint)}</div></div>`; }).join("")}
@@ -2932,7 +2932,7 @@ function renderAnVaRecoup(r){ const box=$("anVaRecoup"); if(!box) return; const 
       <div class="vrrow ro"><label>P&amp;I differential</label><div class="v">${vrMoney(v.diff)}</div></div>
       <div class="vrrow ro"><label>Months to recoup</label><div class="v"><b>${v.months==null?"\u2014":v.months.toFixed(1)}</b></div></div></div>
     ${res}
-    <div class="hint" style="margin-top:8px">${v.lenderLoan?`Loan: ${esc(v.lender||"lender")} ${money(v.lenderLoan)} + ${money(v.add)} fees financed${v.ff?" + "+money(v.ff)+" funding fee":""} = <b>${money(r.newP)}</b>.`:`No lender quote in use \u2014 these fees are the closing costs financed (${money(v.financed)}).`}
+    <div class="hint" style="margin-top:8px">${v.lenderLoan?`New P&amp;I ${money(r.newPay)} is ${esc(v.lender||"the lender")}\u2019s own number for its ${money(v.lenderLoan)} loan.`:`No lender quote in use \u2014 the new P&amp;I comes from the loan, rate and costs entered above.`}
       ${over!=null||comp!=null?`<br>NMC earns: ${comp!=null?money(comp)+" from the rate":""}${comp!=null&&over!=null?" + ":""}${over!=null?money(over)+" Section A above the "+money(v.aMin)+" minimum":""}${comp!=null&&over!=null?` = <b>${money(comp+over)}</b>`:""}.`:""}</div>
     <div class="btnrow" style="margin-top:8px"><button class="btn ghost small" onclick="anVaReset()">Reset to the lender minimum</button></div></div>`;
   box.querySelectorAll("[data-avr]").forEach(i=>{
@@ -3801,7 +3801,6 @@ function computeAnalysis(c){
   /* VA IRRRL recoupment (savings analysis): the Section A–H fees are financed (Dave: always). With a lender quote, the loan entered at the
      lender is just the payoff, so these go ON TOP of the lender's loan; without one, they are the closing costs financed. */
   const vrIn = (prog==="va_irrrl"&&!second&&!fc) ? vrCosts(c,a) : null;
-  if(vrIn && vrIn.any && !(a.anReal&&a.anLoanAmt>0)) costs = vrIn.financed;
   const mipAmt = fhaS ? Math.round(c.balance*((a.anMip==null?1.75:a.anMip)/100)) : 0;  /* upfront MIP financed */
   const skipN = (fhaS||fc) ? 0 : (a.anSkip||0);                         /* FHA Streamline / free & clear: no skipped payment */
   /* VA IRRRL: 0.5% funding fee financed on top of the base loan — none for a veteran exempt through VA disability benefits */
@@ -3822,7 +3821,7 @@ function computeAnalysis(c){
   /* the recoupment's financed fees on top of the lender's payoff loan (+ the 0.5% funding fee on them — not on Rocket, whose entered loan
      amount is used as-is, and not for an exempt vet) */
   let vrAdd = 0, vrFF = 0;
-  if(vrIn && lenderAmt && vrIn.financed>0){ vrAdd = Math.round(vrIn.financed*100)/100; vrFF = (vaExempt||rocketAmt) ? 0 : Math.round(vrAdd*0.005*100)/100; newP = Math.round((lenderAmt + vrAdd + vrFF)*100)/100; }
+  /* v1.30.5: the recoupment fees never change the loan or the new P&I — the new P&I is the lender's exact number, or what the banker enters */
   if(lenderAmt && !rocketAmt && !lenderFee && a.anLoanBase>0 && a.anLoanBase<lenderAmt) lenderFee=Math.round((lenderAmt-a.anLoanBase)*100)/100;   /* the lender gave both amounts */
   const LB = lenderAmt - lenderFee;   /* the lender's loan BEFORE a financed funding fee / MIP — that's what pays off the old loan */
   if(LB && Math.abs(LB-(newPcalc-vaFF))>1){   /* the lender's base loan vs payoff + costs (the funding fee sits on top of both) */   /* the proposal follows the lender exactly; the cash to the client is what's left of the lender's loan */
