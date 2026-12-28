@@ -1069,8 +1069,8 @@ table.ibx-head th{padding:4px 8px;font-size:10.5px;letter-spacing:.08em;text-tra
             <div id="coupleBox" style="grid-column:1/-1"></div>
             <div class="field" style="grid-column:1/-1"><label>Property address</label><input type="text" data-f="address"></div>
             <div class="field" style="grid-column:1/-1"><label style="display:block;cursor:pointer;line-height:1.5"><input type="checkbox" data-f="freeClear" style="width:auto;vertical-align:middle;margin-right:6px">Owns the home <b>free and clear</b> (no mortgage) <span class="hint" style="display:inline">— hides the current-loan fields; home value is what matters</span></label></div>
-            <div class="field cur-loan"><label>Current loan balance ($)</label><input type="number" data-f="balance" step="1000"></div>
-            <div class="field cur-loan" title="Lets the app work out P&amp;I and months remaining"><label>Original loan amount ($) <span class="hint">· optional</span></label>
+            <div class="field cur-loan"><label>Current loan balance ($) <span class="hint">· what is owed today</span></label><input type="number" data-f="balance" step="1000"></div>
+            <div class="field cur-loan" title="Lets the app work out P&amp;I and months remaining"><label>Original loan amount ($) <span class="hint">· P&amp;I is worked out from this</span></label>
               <div class="chiprow"><input type="number" data-f="origAmount" step="1000" style="flex:1"><select data-f="origTerm" style="width:96px;flex:0 0 96px" title="Original term"><option value="30">30 yr</option><option value="20">20 yr</option><option value="15">15 yr</option><option value="10">10 yr</option></select></div><div class="hint" id="origHint" style="display:block"></div></div>
             <div class="field cur-loan"><label>Current rate (%)</label><input type="number" data-f="rate" step="0.125"></div>
             <div class="field cur-loan" style="grid-column:1/-1"><label style="display:block;cursor:pointer;line-height:1.5"><input type="checkbox" data-f="autoPay" style="width:auto;vertical-align:middle;margin-right:6px">Auto-calculate P&amp;I and escrow from the balance, rate and months <span class="hint" style="display:inline">— off by default; type the real numbers from the statement</span></label></div>
@@ -1782,7 +1782,7 @@ Discover 6,100 190 24.9"></textarea>
 <script>
 /* ============ Neighborhood Mortgage Banker Toolkit ============ */
 "use strict";
-const TOOLKIT_VERSION = "1.30.6";
+const TOOLKIT_VERSION = "1.30.7";
 const BOOKMARKLET_VERSION = "2";
 /* brand images from neighborhoodmc.com, cached as data URLs in settings so proposals embed them offline */
 const BRAND_ASSETS = {
@@ -2698,7 +2698,7 @@ function inboxBadge(){ const el=$("navInboxN"); if(!el) return; const n=inboxWai
 function inboxState(it){ const F=it.fields||{}; const m=/\b([A-Z]{2})\s+\d{5}(?:-\d{4})?\s*$/.exec(String(F.address||"").trim())||/,\s*([A-Z]{2})\s*$/.exec(String(F.address||"").trim()); return m?m[1]:""; }
 const inboxCash=it=>/cash[\s-]?out|wants \$[\d,]+ cash|debt consol|heloc|home equity/i.test(String((it.fields||{}).notes||"")+" "+String((it.fields||{}).loanPurpose||""));
 /* what the banker looks at first: the rate drop for VA / FHA streamlines, a rough monthly saving for everything else */
-function inboxBenefit(it){ const F=it.fields||{}; const rate=num(F.rate), bal=num(F.balance), lt=String(F.loanType||""); const c={loanType:lt, rate, fico:num(F.fico)||null, balance:bal};
+function inboxBenefit(it){ const F=it.fields||{}; const rate=num(F.rate), bal=num(F.balance)||num(F.origAmount) /* rough triage: the original amount when the balance owed isn't on the lead */, lt=String(F.loanType||""); const c={loanType:lt, rate, fico:num(F.fico)||null, balance:bal};
   if(inboxCash(it)&&!/\b(VA|FHA)\b/i.test(lt)) return {k:"cash", txt:"wants cash", sort:-1, tip:"The lead mentions cash out \u2014 judge it on the cash, not the savings."};
   if(!(rate>0)) return {k:"none", txt:"\u2014", sort:-9, tip:"No current rate on the lead."};
   let tr=null, label="market"; if(/\bVA\b/i.test(lt)){ try{ const r=rdRateFor(c); if(r&&r.rate>0){ tr=r.rate; label="rate desk"+(r.assumed?" (score unknown)":""); } }catch(e){} }
@@ -3098,7 +3098,7 @@ function labelToField(label){
 /* NMC Salesforce profile — exact field labels as they paste (label on one line, value on the next).
    Anything not listed falls back to the editable label map in Settings for other CRMs. */
 const SF_NMC={ "name":"name","email":"email","phone":"phone","phone +":"phone","phone 2":"phone","phone 3":"phone",
-  "open mortgage balance":"balance","total mortgage(s) balance":"balanceTotal","current loan amount":"balanceAlt2","loan amount":"balanceAlt2",
+  "open mortgage balance":"openMortBal","total mortgage(s) balance":"balanceTotal","total mortgage balance":"balanceTotal","total mortgages balance":"balanceTotal","current loan amount":"balanceAlt2","loan amount":"balanceAlt2",
   "interest rate":"rate","mortgage payment":"paymentTotal","property value":"value","fico score":"fico",
   "first mortgage servicer":"servicer","subject property address":"address","property address":"address","lead source":"leadSource","mortgage loan type":"mortType","lead status":"leadStatus",
   "close date":"closeDate","months since close date":"monthsSince","loan purpose":"purpose","rate to beat":"rateToBeat",
@@ -3185,7 +3185,8 @@ function parseSFText(text, auto){ auto=auto!==false;   /* auto=false: just parse
   else if(!raw.name && raw.nameAlt) found.name=titleCase(raw.nameAlt.trim());   /* converted loan: the Account name */
   if(!raw.address && (raw.street||raw.city||raw.state||raw.zip)) found.address=[raw.street, raw.city, [raw.state, raw.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ");   /* state / ZIP alone still count — lender pricing needs them */
   /* first-mortgage balance: Open Mortgage Balance first, then the 1st-mortgage field, then Total Mortgage(s) (which can include a 2nd lien), then the loan amount */
-  found.balance = n(raw.balance) ?? n(raw.balance1st) ?? n(raw.balanceTotal) ?? n(raw.balanceAlt2);
+  /* v1.30.7 (Dave): what is owed today is "Total Mortgage(s) Balance". "Open Mortgage Balance" and "Original Mortgage Balance" are the ORIGINAL loan — never the current balance. */
+  found.balance = n(raw.balanceTotal) ?? n(raw.balance1st) ?? n(raw.balance) ?? (n(raw.openMortBal)>0||n(raw.origMortBal)>0 ? null : n(raw.balanceAlt2));
 
   /* current mortgage rate: Salesforce's "Rate to Beat" first when it's filled in (a real rate), otherwise the Interest Rate field */
   { const okRate=v=>v!=null&&v>0&&v<=25; const rtb=n(raw.rateToBeat), ir=n(raw.rate); found.rate = okRate(rtb) ? rtb : okRate(ir) ? ir : null; found._rateFrom = okRate(rtb) ? "rtb" : null; found._rateOther = okRate(rtb)&&okRate(ir)&&Math.abs(rtb-ir)>0.0005 ? ir : null; }
@@ -3196,10 +3197,10 @@ function parseSFText(text, auto){ auto=auto!==false;   /* auto=false: just parse
   if(n(raw.insMonthly)>0) found.insAnnual=Math.round(n(raw.insMonthly)*12);
   { const esc_=(n(raw.taxMonthly)||(taxA>0?taxA/12:0))+(n(raw.insMonthly)||0)+(n(raw.miMonthly)||0); if(esc_>0 && (n(raw.taxMonthly)>0||n(raw.insMonthly)>0)) found.escrow=Math.round(esc_); }
   /* original loan amount: "Original Mortgage Balance" first; if that's blank, "Open Mortgage Balance"; other original-amount labels only when neither is there */
-  { const omb=n(raw.origMortBal), open=n(raw.balance), other=n(raw.origAmount), la=n(raw.balanceAlt2);
+  { const omb=n(raw.origMortBal), open=n(raw.openMortBal), other=n(raw.origAmount), la=n(raw.balanceAlt2);
     if(omb>0){ found.origAmount=omb; found.origAmountFrom="Original Mortgage Balance"; }
-    else if(open>0){ found.origAmount=open; found.origAmountFrom="Open Mortgage Balance"; }
     else if(other>0){ found.origAmount=other; found.origAmountFrom="original loan amount field"; }
+    else if(open>0){ found.origAmount=open; found.origAmountFrom="Open Mortgage Balance"; }
     else if(la>0 && found.balance>0 && la>found.balance){ found.origAmount=la; found.origAmountFrom="loan amount field"; } }
   { const yrs=n(raw.origTermYears), mos=n(raw.origTermMonths); const t = yrs>0 ? (yrs>60? Math.round(yrs/12) : Math.round(yrs)) : mos>0 ? Math.round(mos/12) : null; if(t&&[10,15,20,25,30,40].includes(t)) found.origTerm=t; }
   /* no months remaining on the record: estimate it from the close date (or "months since close") against the original term, flagged so the banker can clear or correct it */
