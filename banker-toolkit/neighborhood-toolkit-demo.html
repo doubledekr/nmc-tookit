@@ -1071,7 +1071,7 @@ table.ibx-head th{padding:4px 8px;font-size:10.5px;letter-spacing:.08em;text-tra
             <div class="field" style="grid-column:1/-1"><label style="display:block;cursor:pointer;line-height:1.5"><input type="checkbox" data-f="freeClear" style="width:auto;vertical-align:middle;margin-right:6px">Owns the home <b>free and clear</b> (no mortgage) <span class="hint" style="display:inline">— hides the current-loan fields; home value is what matters</span></label></div>
             <div class="field cur-loan"><label>Current loan balance ($)</label><input type="number" data-f="balance" step="1000"></div>
             <div class="field cur-loan" title="Lets the app work out P&amp;I and months remaining"><label>Original loan amount ($) <span class="hint">· optional</span></label>
-              <div class="chiprow"><input type="number" data-f="origAmount" step="1000" style="flex:1"><select data-f="origTerm" style="width:96px;flex:0 0 96px" title="Original term"><option value="30">30 yr</option><option value="20">20 yr</option><option value="15">15 yr</option><option value="10">10 yr</option></select></div></div>
+              <div class="chiprow"><input type="number" data-f="origAmount" step="1000" style="flex:1"><select data-f="origTerm" style="width:96px;flex:0 0 96px" title="Original term"><option value="30">30 yr</option><option value="20">20 yr</option><option value="15">15 yr</option><option value="10">10 yr</option></select></div><div class="hint" id="origHint" style="display:block"></div></div>
             <div class="field cur-loan"><label>Current rate (%)</label><input type="number" data-f="rate" step="0.125"></div>
             <div class="field cur-loan" style="grid-column:1/-1"><label style="display:block;cursor:pointer;line-height:1.5"><input type="checkbox" data-f="autoPay" style="width:auto;vertical-align:middle;margin-right:6px">Auto-calculate P&amp;I and escrow from the balance, rate and months <span class="hint" style="display:inline">— off by default; type the real numbers from the statement</span></label></div>
             <div class="field cur-loan"><label>Total monthly payment (PITI)</label><input type="number" data-f="paymentTotal" step="10" placeholder="what they actually pay"></div>
@@ -1782,7 +1782,7 @@ Discover 6,100 190 24.9"></textarea>
 <script>
 /* ============ Neighborhood Mortgage Banker Toolkit ============ */
 "use strict";
-const TOOLKIT_VERSION = "1.30.2";
+const TOOLKIT_VERSION = "1.30.3";
 const BOOKMARKLET_VERSION = "2";
 /* brand images from neighborhoodmc.com, cached as data URLs in settings so proposals embed them offline */
 const BRAND_ASSETS = {
@@ -2474,6 +2474,8 @@ function payHintText(c){ if(!c) return "";
   if(c.payment>0&&c.paymentAuto) return `<span style="color:var(--warn)">Estimated:</span> P&amp;I ${money(c.payment)} from ${c.origAmount>0?"the original loan amount":"balance, rate and "+(c.monthsLeft||360)+" months remaining"}${c.paymentTotal>0&&c.escrow!=null?` \u00b7 escrow ${money(c.escrow)} = total \u2212 P&amp;I`:""}. Confirm against the statement; type the real P&amp;I if you have it.`;
   return ""; }
 /* today's P&I from the note: original loan amount, rate and original term (30 years unless set). Months remaining plays no part. */
+function origHintRender(c){ const h=$("origHint"); if(!h) return; const src=c&&c.origAmount>0?(c.origAmountFrom||""):"";
+  h.innerHTML = !src ? "" : src==="typed" ? "Source: typed by you" : /Open Mortgage Balance/.test(src) ? `<span style="color:#8A6D00">Source: ${esc(src)} \u2014 that\u2019s today\u2019s balance, so the P&amp;I may come out low. Type the real original amount if you have it.</span>` : "Source: "+esc(src); }
 function origPI(c){ return (c&&!c.freeClear&&c.origAmount>0&&c.rate>0)? Math.round(pmt(c.origAmount,c.rate,(+c.origTerm||30)*12)*100)/100 : null; }
 /* anything typed wins. A blank (or auto) P&I comes from the original loan; a blank (or auto) escrow is PITI minus P&I. */
 function applyOrigPI(c){
@@ -2582,6 +2584,7 @@ function bindClientFields(){
       if(el.type==="number" && el.validity && el.validity.badInput) return;   /* "6." on the way to 6.25 — leave the field alone until it's a number */
       const f=el.dataset.f; c[f] = el.type==="checkbox" ? el.checked : (el.type==="number") ? num(el.value) : el.value;
       if(f==="followUp"||f==="followUpTime") renderCalHint();
+      if(f==="origAmount") c.origAmountFrom = c.origAmount>0 ? "typed" : "";
       if(f==="monthsLeft"){ c.monthsLeftFrom=""; const h=$("mlHint"); if(h) h.innerHTML=""; }
       if(f==="freeClear"){ if(c.freeClear){ c.balance=0; c.rate=null; c.payment=null; c.paymentTotal=null; c.escrow=null; c.monthsLeft=null; c.origAmount=null; c.analysis.anLien="fc"; c.analysis.anProgram="standard"; }
         else if(c.analysis.anLien==="fc"){ c.analysis.anLien="refi"; } fillClientForm(); }
@@ -2597,7 +2600,7 @@ function bindClientFields(){
       if(["loanType","rate","balance","payment","monthsLeft","freeClear","origAmount","origTerm","paymentTotal","escrow"].includes(f)) renderStreamQuick(c);
       if(f==="value") c.valueSrc={type:"manual",when:todayStr()};
       ["payment","escrow","paymentTotal","monthsLeft","origAmount"].forEach(k=>{ if(k!==f){ const o=document.querySelector(`#s-client [data-f="${k}"]`); if(o) o.value=c[k]==null?"":c[k]; } });
-      { const ph=$("payHint"); if(ph) ph.innerHTML=payHintText(c); const lc=$("loanCheck"); if(lc) lc.innerHTML=loanCheckHTML(c); flagLoanFields(c); }
+      origHintRender(c); { const ph=$("payHint"); if(ph) ph.innerHTML=payHintText(c); const lc=$("loanCheck"); if(lc) lc.innerHTML=loanCheckHTML(c); flagLoanFields(c); }
       if(f==="coName"){ const cb=$("coupleNameHint"); if(cb) cb.innerHTML=coupleHint(c); }
       save(); if(f==="name"||f==="coName") renderPickers(); renderPipeline(); ltvHint(); renderClientBar(); });
   });
@@ -2615,6 +2618,7 @@ function fillClientForm(){ const c=cur(); setTimeout(renderCalHint,0);
     ? `<span class="tag-warn">Not in pipeline</span> <button class="btn small" onclick="promoteQuick()">Save to pipeline</button>`
     : `<span class="tag-good">In pipeline</span>`);
   ltvHint(); const vs=$("valueSrc"); if(vs) vs.innerHTML=valueSrcText(c);
+  origHintRender(c);
   { const h=$("mlHint"); if(h) h.innerHTML = c&&c.monthsLeft>0&&c.monthsLeftFrom ? `<span style="color:#8A6D00">Estimated from the ${esc(c.monthsLeftFrom)} \u2014 type the real number, or clear it to assume 30 years.</span> <a href="#" onclick="const c=cur(); if(c){ c.monthsLeft=null; c.monthsLeftFrom=''; save(); fillClientForm(); refreshAll(); } return false" style="color:var(--brand)">Clear</a>` : ""; }
   const ph=$("payHint"); if(ph) ph.innerHTML=payHintText(c); { const lc=$("loanCheck"); if(lc) lc.innerHTML=loanCheckHTML(c); flagLoanFields(c); }
   renderStreamQuick(c);
@@ -3107,7 +3111,7 @@ const SF_NMC={ "name":"name","email":"email","phone":"phone","phone +":"phone","
   "monthly payment of 1st mortgage":"paymentTotalAlt","current monthly payment":"paymentTotalAlt",
   "estimated monthly p and i":"payment","current p & i":"payment","current p &amp; i":"payment",
   "annual tax amount":"taxAnnual","current property tax - monthly":"taxMonthly","current hazard insurance - monthly":"insMonthly","current mortgage insurance payment":"miMonthly",
-  "original balance of 1st mortgage":"origAmount","original mortgage balance":"origAmount","original mortgage amount":"origAmount","original mortgage loan amount":"origAmount","original balance":"origAmount","original loan balance":"origAmount","original balance of mortgage":"origAmount","first mortgage loan amount":"origAmount","original loan amount":"origAmount","initial balance of recent mortgage":"origAmount",
+  "original balance of 1st mortgage":"origAmount","original mortgage balance":"origMortBal","original mortgage amount":"origAmount","original mortgage loan amount":"origAmount","original balance":"origAmount","original loan balance":"origAmount","original balance of mortgage":"origAmount","first mortgage loan amount":"origAmount","original loan amount":"origAmount","initial balance of recent mortgage":"origAmount",
   "loan term":"origTermYears","current loan term (months)":"origTermMonths","close date of 1st mortgage":"closeDate",
   "first mortgage loan type":"mortType","current loan type":"mortType","va eligible?":"vaElig","military?":"military","current lender":"servicer",
   "appraisal value":"value","ltv":"ltv","equity":"equity",
@@ -3182,7 +3186,7 @@ function parseSFText(text, auto){ auto=auto!==false;   /* auto=false: just parse
   if(!raw.address && (raw.street||raw.city||raw.state||raw.zip)) found.address=[raw.street, raw.city, [raw.state, raw.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ");   /* state / ZIP alone still count — lender pricing needs them */
   /* first-mortgage balance: Open Mortgage Balance first, then the 1st-mortgage field, then Total Mortgage(s) (which can include a 2nd lien), then the loan amount */
   found.balance = n(raw.balance) ?? n(raw.balance1st) ?? n(raw.balanceTotal) ?? n(raw.balanceAlt2);
-  if(n(raw.balanceAlt2)>0 && found.balance>0 && n(raw.balanceAlt2)>found.balance) found.origAmount=n(raw.balanceAlt2);
+
   /* current mortgage rate: Salesforce's "Rate to Beat" first when it's filled in (a real rate), otherwise the Interest Rate field */
   { const okRate=v=>v!=null&&v>0&&v<=25; const rtb=n(raw.rateToBeat), ir=n(raw.rate); found.rate = okRate(rtb) ? rtb : okRate(ir) ? ir : null; found._rateFrom = okRate(rtb) ? "rtb" : null; found._rateOther = okRate(rtb)&&okRate(ir)&&Math.abs(rtb-ir)>0.0005 ? ir : null; }
   found.payment=n(raw.payment); found.paymentTotal=n(raw.paymentTotal) ?? n(raw.paymentTotalAlt); found.value=n(raw.value); found.fico=n(raw.fico);
@@ -3191,7 +3195,12 @@ function parseSFText(text, auto){ auto=auto!==false;   /* auto=false: just parse
   const taxA = n(raw.taxAnnual) ?? (n(raw.taxMonthly)!=null ? Math.round(n(raw.taxMonthly)*12) : null); if(taxA>0) found.taxAnnual=taxA;
   if(n(raw.insMonthly)>0) found.insAnnual=Math.round(n(raw.insMonthly)*12);
   { const esc_=(n(raw.taxMonthly)||(taxA>0?taxA/12:0))+(n(raw.insMonthly)||0)+(n(raw.miMonthly)||0); if(esc_>0 && (n(raw.taxMonthly)>0||n(raw.insMonthly)>0)) found.escrow=Math.round(esc_); }
-  if(n(raw.origAmount)>0 && !(found.origAmount>0)) found.origAmount=n(raw.origAmount);
+  /* original loan amount: "Original Mortgage Balance" first; if that's blank, "Open Mortgage Balance"; other original-amount labels only when neither is there */
+  { const omb=n(raw.origMortBal), open=n(raw.balance), other=n(raw.origAmount), la=n(raw.balanceAlt2);
+    if(omb>0){ found.origAmount=omb; found.origAmountFrom="Original Mortgage Balance"; }
+    else if(open>0){ found.origAmount=open; found.origAmountFrom="Open Mortgage Balance (Original Mortgage Balance was blank)"; }
+    else if(other>0){ found.origAmount=other; found.origAmountFrom="original loan amount field"; }
+    else if(la>0 && found.balance>0 && la>found.balance){ found.origAmount=la; found.origAmountFrom="loan amount field"; } }
   { const yrs=n(raw.origTermYears), mos=n(raw.origTermMonths); const t = yrs>0 ? (yrs>60? Math.round(yrs/12) : Math.round(yrs)) : mos>0 ? Math.round(mos/12) : null; if(t&&[10,15,20,25,30,40].includes(t)) found.origTerm=t; }
   /* no months remaining on the record: estimate it from the close date (or "months since close") against the original term, flagged so the banker can clear or correct it */
   if(raw.monthsLeft==null){ let since=null, why="";
@@ -3222,7 +3231,7 @@ function parseSFText(text, auto){ auto=auto!==false;   /* auto=false: just parse
   if(n(raw.instBal2)>0 && !(n(raw.instBal)>0)) debts.push({name:"Installment loan(s)", type:"installment", acct:"", extra:0, balance:n(raw.instBal2), apr:11, aprEst:true, pay:n(raw.instPay)});
   Object.keys(found).forEach(k=>{ if(found[k]==null||found[k]==="") delete found[k]; });
   lastSF={fields:found, debts}; if(!auto) return;
-  const keys=Object.keys(found).filter(k=>k!=="monthsLeftFrom"); const cc=null;   /* a paste never targets the selected client */
+  const keys=Object.keys(found).filter(k=>k!=="monthsLeftFrom"&&k!=="origAmountFrom"); const cc=null;   /* a paste never targets the selected client */
   const digits=v=>String(v||"").replace(/\D/g,"").slice(-10);
   const dup=state.clients.find(x=>!x.quick&&((found.phone&&digits(x.phone)&&digits(x.phone)===digits(found.phone))||(found.email&&x.email&&x.email.toLowerCase()===found.email.toLowerCase())));
   if(!keys.length && !debts.length){ $("sfPreview").innerHTML=`<div class="empty">Nothing recognized \u2014 make sure the lead page was in front when you clicked the bookmarklet, then try again. If it keeps happening, send the page to your admin.</div>`; return; }
@@ -3238,9 +3247,10 @@ function applySF(asNew,onto){
   const isBlank=x=>x&&/^(new client)?$/i.test((x.name||"").trim())&&!(x.balance>0)&&!(x.phone||"").trim()&&!(x.email||"").trim()&&!(x.address||"").trim()&&!(x.notes||"").trim();
   if(asNew&&isBlank(c)){ /* a "New blank client" that was never filled takes the paste instead of leaving an empty record behind */ }
   else if(asNew||!c){ c=blankClient(); state.clients.unshift(c); state.currentId=c.id; }
-  const F=lastSF.fields||lastSF; const keys=Object.keys(F).filter(k=>k!=="monthsLeftFrom");
+  const F=lastSF.fields||lastSF; const keys=Object.keys(F).filter(k=>k!=="monthsLeftFrom"&&k!=="origAmountFrom");
   keys.forEach(k=>{ if(k==="notes") c.notes = c.notes? (c.notes.includes(F.notes)? c.notes : c.notes+"\n"+F.notes) : F.notes; else c[k]=F[k];
     if(k==="monthsLeft"){ c.monthsLeftFrom=F.monthsLeftFrom||""; c.monthsLeftAuto=false; }
+    if(k==="origAmount") c.origAmountFrom = F.origAmountFrom ? "Salesforce: "+F.origAmountFrom : "Salesforce";
     if(k==="payment"&&F.payment>0){ c.paymentAuto=false; c.payFromOrig=false; } if(k==="escrow"&&F.escrow!=null) c.escrowAuto=false; });
   (lastSF.debts||[]).forEach(d=>{ const ex=c.debts.find(x=>x.name===d.name); if(ex){ ex.balance=d.balance; if(d.pay!=null) ex.pay=d.pay; } else c.debts.push(Object.assign({},d)); });
   if(asNew && !F.name) c.name="Pasted client";
@@ -3488,7 +3498,7 @@ function renderCreditParsed(rows,intro){
    `</tbody></table><div class="btnrow" style="margin-top:8px"><button class="btn small" onclick="addParsedDebts()">Add checked debts</button><span class="hint">Everything with a balance is checked; untick what they\u2019re keeping.</span></div>`; }
 function crType(i,t){ const d=lastDebts[i]; if(!d) return; d.type=t; d.apr=(DEBT_TYPES[t]||DEBT_TYPES.other).apr; d.aprEst=true; renderCreditParsed(lastDebts); }
 function crUseMortgage(i){ const c=cur(); const d=lastDebts[i]; if(!c||!d) return;
-  c.balance=d.balance; if(d.pay>0&&!(c.paymentTotal>0)) c.paymentTotal=d.pay;   /* the bureau's scheduled payment is usually the full PITI */ if(d.high>d.balance) c.origAmount=d.high; if(d.term>0&&d.opened&&!(c.monthsLeft>0)){ const ms=Math.max(0,Math.round((Date.now()-new Date(d.opened).getTime())/2629800000)); if(ms<d.term){ c.monthsLeft=d.term-ms; c.monthsLeftFrom="credit report: opened "+d.opened+", "+d.term+"-month term"; c.monthsLeftAuto=false; } }
+  c.balance=d.balance; if(d.pay>0&&!(c.paymentTotal>0)) c.paymentTotal=d.pay;   /* the bureau's scheduled payment is usually the full PITI */ if(d.high>d.balance){ c.origAmount=d.high; c.origAmountFrom="credit report: high balance"; } if(d.term>0&&d.opened&&!(c.monthsLeft>0)){ const ms=Math.max(0,Math.round((Date.now()-new Date(d.opened).getTime())/2629800000)); if(ms<d.term){ c.monthsLeft=d.term-ms; c.monthsLeftFrom="credit report: opened "+d.opened+", "+d.term+"-month term"; c.monthsLeftAuto=false; } }
   normalizePayment(c,"balance"); save(); refreshAll(); toast("Current mortgage set from the credit report: "+money(d.balance)+(d.pay?" / "+money(d.pay)+" per mo as the total payment":"")+" \u2014 check the rate and P&amp;I on the Client workspace"); }
 function addParsedDebts(){ const c=cur(); if(!c){ toast("Pick a client first"); return; } let n=0;
   let u=0; document.querySelectorAll("#debtParsed [data-di]").forEach(cb=>{ if(!cb.checked) return; const d=lastDebts[+cb.dataset.di];
