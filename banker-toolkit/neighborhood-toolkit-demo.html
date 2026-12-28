@@ -1782,7 +1782,7 @@ Discover 6,100 190 24.9"></textarea>
 <script>
 /* ============ Neighborhood Mortgage Banker Toolkit ============ */
 "use strict";
-const TOOLKIT_VERSION = "1.30.9";
+const TOOLKIT_VERSION = "1.30.10";
 const BOOKMARKLET_VERSION = "2";
 /* brand images from neighborhoodmc.com, cached as data URLs in settings so proposals embed them offline */
 const BRAND_ASSETS = {
@@ -2551,7 +2551,7 @@ function renderStreamQuick(c){ const el=$("streamQuick"); if(!el) return;
   const prog=c.loanType==="VA"?"VA IRRRL":"FHA Streamline"; const n=c.monthsLeft||360; const curPI=c.payment>0?c.payment:(origPI(c)||pmt(qb,c.rate,n));
   const chip=(d,main)=>{ const r=round8(c.rate-d); const np=pmt(qb,r,360); const sv=curPI-np;   /* v1.30.9 (Dave): same loan amount, 30 years, lower rate — no fees */
     return `<button class="${main?"btn small":"chip"}" onclick="quickStreamline(${d})" title="Run the ${prog} at ${pct(r)}">${main?prog+" at "+pct(r)+" (\u00bd below)":d+" below \u2192 "+pct(r)}${main&&sv>0?` <span style="opacity:.8">\u2248 ${money(sv)}/mo less P&amp;I</span>`:""}</button>`; };
-  el.innerHTML=`<div style="background:var(--cream-soft);border:1px solid #E2DCCF;border-radius:10px;padding:8px 12px"><div class="hint" style="margin-bottom:6px"><b>${prog} quick look</b> \u2014 rate-and-term, no appraisal; the ${c.loanType==="VA"?"0.5% net tangible benefit":"net tangible benefit"} test wants about \u00bd% off today\u2019s ${pct(c.rate)}.</div><div class="chiprow">${chip(0.5,true)}${chip(0.25)}${chip(0.75)}${chip(1)}</div><div class="hint" style="margin-top:6px">Today\u2019s P&amp;I ${money(curPI)} vs the same ${money(qb)} (${c.origAmount>0?"original loan amount":"balance"}) over 30 years at the lower rate \u2014 no fees yet. The savings screen adds the ${c.loanType==="FHA"?"upfront MIP":"0.5% funding fee"}; add costs there or send pricing.</div></div>`; }
+  el.innerHTML=`<div style="background:var(--cream-soft);border:1px solid #E2DCCF;border-radius:10px;padding:8px 12px"><div class="hint" style="margin-bottom:6px"><b>${prog} quick look</b> \u2014 rate-and-term, no appraisal; the ${c.loanType==="VA"?"0.5% net tangible benefit":"net tangible benefit"} test wants about \u00bd% off today\u2019s ${pct(c.rate)}.</div><div class="chiprow">${chip(0.5,true)}${chip(0.25)}${chip(0.75)}${chip(1)}</div><div class="hint" style="margin-top:6px">Today\u2019s P&amp;I ${money(curPI)} vs the same ${money(qb)} (${c.origAmount>0?"original loan amount":"balance"}) over 30 years at the lower rate \u2014 no fees. ${c.loanType==="FHA"?"The savings screen adds the upfront MIP; ":""}Add the costs on the savings screen or send pricing.</div></div>`; }
 function quickStreamline(delta){ const c=cur(); if(!c||!(c.rate>0)) return;
   const m=c.loanType==="VA"?"va":"fha"; go("analysis"); setMode(m);
   const a=c.analysis; a.anRate=round8(c.rate-delta); a.rateSrc={type:"manual",when:todayStr(),note:delta+" below current"}; if(!a.anTerm) a.anTerm=30;
@@ -2911,7 +2911,7 @@ function vrCosts(c,a){ const d=c.vaRecoup||{}; const q=a.anReal&&a.lenderQuote; 
   const n=k=>(d[k]!=null&&isFinite(+d[k]))?+d[k]:0; const aDefault = d.A==null && min!=null; const A = d.A!=null ? +d.A : (min||0);
   const any = aDefault || ["A","B","C","E","H"].some(k=>d[k]!=null&&+d[k]!==0);
   const total=A+n("B")+n("C")+n("E")+n("H"), financed=Math.max(0, total-n("ff")-n("credit"));
-  return {d, A, min, lender, aDefault, any, total, financed}; }
+  return {d, A, min, lender, aDefault, any, total, financed, cost:Math.max(0, Math.round((total-n("credit"))*100)/100)}; }
 /* VA recoupment on the savings analysis — banker only, never on proposals or emails. Every box takes a sum (1595+905). Leaving a box
    re-runs the analysis, so the loan, payment, savings and months to recoup are always the proposal's own numbers. */
 const VR_AN=[["A","Section A fees","Origination / your compensation. Starts at the lender’s minimum — anything above it is NMC’s."],["B","Section B fees","Credit report, appraisal, flood cert, VA funding fee."],
@@ -2919,17 +2919,18 @@ const VR_AN=[["A","Section A fees","Origination / your compensation. Starts at t
   ["ff","VA funding fee (if it’s in Section B)","Subtracted from the total, as on Rocket’s calculator."],["credit","Credit to the client from the rate or lender","Subtracted — a rebate NMC keeps isn’t a credit here."]];
 function renderAnVaRecoup(r){ const box=$("anVaRecoup"); if(!box) return; const c=cur(); const v=r&&r.vr;
   if(!c||!v){ box.style.display="none"; box.innerHTML=""; return; } box.style.display=""; const d=c.vaRecoup||{};
+  if(v.cost!=null){ const ci=$("anCosts"); if(ci && document.activeElement!==ci && +ci.value!==v.cost) ci.value=v.cost; if(c.analysis&&c.analysis.anCosts!==v.cost){ c.analysis.anCosts=v.cost; save(); } }   /* the fee total fills Closing costs financed */
   const L=c.analysis&&c.analysis.anReal&&c.analysis.lenderQuote; const comp=L?((c.lenderQuotes||[]).map(lqView).find(x=>x.lender===L.lender&&Math.abs(x.rate-L.rate)<0.0005&&Math.abs(x.loanAmount-L.loanAmount)<1)||{}).comp:null;
   const over=v.aMin!=null?Math.max(0,v.A-v.aMin):null;
   const res = v.status==="incomplete" ? `<div class="hint">Run the analysis to see the recoupment.</div>` : vrResultHTML(v);
   box.innerHTML=`<div class="panel" style="margin:0 0 10px"><h2 style="margin-bottom:4px">VA recoupment <span class="hint" style="display:inline;font-size:12px">\u2014 banker only, never on the proposal</span></h2>
-    <div class="hint" style="margin:0 0 8px">Same math as Rocket\u2019s VA IRRRL Fee Recoupment Calculator: (Sections A+B+C+E+H \u2212 funding fee \u2212 credit) \u00f7 (current P&amp;I \u2212 new P&amp;I), 36 months or less passes. The fees are never added to the new P&amp;I. Any box takes a sum, e.g. <b>1595+905</b>.</div>
+    <div class="hint" style="margin:0 0 8px">Same math as Rocket\u2019s VA IRRRL Fee Recoupment Calculator: (Sections A+B+C+E+H \u2212 funding fee \u2212 credit) \u00f7 (current P&amp;I \u2212 new P&amp;I), 36 months or less passes. The fee total (less any credit) fills <b>Closing costs financed</b> above for the proposal; it is never added to the new P&amp;I used here. The VA funding fee goes in Section B. Any box takes a sum, e.g. <b>1595+905</b>.</div>
     <div class="vr vr-an">${VR_AN.map(([k,lab,hint])=>{ const ph = k==="A"&&v.aMin!=null ? "$"+v.aMin.toLocaleString()+" \u2014 "+esc(v.lender)+" minimum" : "$0.00";
       const val = k==="A" ? (d.A!=null?vrMoney(+d.A):(v.aMin!=null?vrMoney(v.aMin):"")) : (d[k]!=null?vrMoney(+d[k]):"");
       return `<div class="vrrow"><label for="anvr-${k}">${esc(lab)}${k==="A"&&v.aDefault?` <span class="tag-flat" style="font-weight:400">${esc(v.lender)} minimum</span>`:""}</label><input type="text" inputmode="decimal" autocomplete="off" id="anvr-${k}" data-avr="${k}" placeholder="${ph}" value="${val}"><div class="hint">${esc(hint)}</div></div>`; }).join("")}
       <div class="vrrow ro"><label>Total of the fees</label><div class="v">${vrMoney(v.total)}</div></div>
       <div class="vrrow"><label for="anvr-curPIx">P&amp;I from the current mortgage statement</label><input type="text" inputmode="decimal" autocomplete="off" id="anvr-curPIx" data-avr="curPIx" value="${vrMoney(v.curPI)}"><div class="hint">${v.curTyped?"Typed by you \u2014 clear it to go back to the client\u2019s P&amp;I.":"From the client\u2019s current P&amp;I. Type over it if the statement differs."}</div></div>
-      <div class="vrrow"><label for="anvr-newPIx">P&amp;I on the new mortgage</label><input type="text" inputmode="decimal" autocomplete="off" id="anvr-newPIx" data-avr="newPIx" value="${vrMoney(v.newPI)}"><div class="hint">${v.newTyped?"Typed by you \u2014 clear it to go back to the pricing\u2019s P&amp;I.":(v.lenderLoan?"The exact P&amp;I from "+esc(v.lender||"the lender")+"\u2019s pricing.":"From the loan and rate above.")+" Type over it to use your own."}</div></div>
+      <div class="vrrow"><label for="anvr-newPIx">P&amp;I on the new mortgage</label><input type="text" inputmode="decimal" autocomplete="off" id="anvr-newPIx" data-avr="newPIx" value="${vrMoney(v.newPI)}"><div class="hint">${v.newTyped?"Typed by you \u2014 clear it to go back to the pricing\u2019s P&amp;I.":(v.lenderLoan?"The exact P&amp;I from "+esc(v.lender||"the lender")+"\u2019s pricing.":"The rate drop on the loan itself, before fees.")+" Type over it to use your own."}</div></div>
       <div class="vrrow ro"><label>P&amp;I differential</label><div class="v">${vrMoney(v.diff)}</div></div>
       <div class="vrrow ro"><label>Months to recoup</label><div class="v"><b>${v.months==null?"\u2014":v.months.toFixed(1)}</b></div></div></div>
     ${res}
@@ -3754,7 +3755,7 @@ function programRules(){ const p=$("anProgram")?$("anProgram").value:"standard";
   const sk=$("anSkip"), co=$("anCosts");
   if(fha){ sk.value="0"; sk.disabled=true; sk.title="FHA Streamlines don't skip a payment"; co.value="0"; co.disabled=true; co.placeholder="lender-paid"; }
   else { sk.disabled=false; sk.title=""; co.disabled=false; co.placeholder=""; }
-  $("anMipWrap").style.display = fha? "block":"none"; if($("anVaWrap")) $("anVaWrap").style.display = p==="va_irrrl"? "block":"none"; }
+  $("anMipWrap").style.display = fha? "block":"none"; if($("anVaWrap")) $("anVaWrap").style.display = "none";   /* v1.30.10: the funding fee lives in the recoupment (Section B) now */ }
 
 function computeAnalysis(c){
   if(c && !(c.balance>0) && c.origAmount>0 && !c.freeClear) c=Object.assign({}, c, {balance:+c.origAmount});   /* no balance owed on file: work from the original loan amount */
@@ -3807,12 +3808,13 @@ function computeAnalysis(c){
   /* VA IRRRL recoupment (savings analysis): the Section A–H fees are financed (Dave: always). With a lender quote, the loan entered at the
      lender is just the payoff, so these go ON TOP of the lender's loan; without one, they are the closing costs financed. */
   const vrIn = (prog==="va_irrrl"&&!second&&!fc) ? vrCosts(c,a) : null;
+  if(vrIn && vrIn.any) costs = vrIn.cost;   /* v1.30.10 (Dave): the recoupment's fee total IS the closing costs financed */
   const sBase = ((prog==="va_irrrl"||fhaS)&&!second&&!fc&&c.origAmount>0) ? +c.origAmount : c.balance;   /* v1.30.9 (Dave): streamlines are figured on the original loan amount, not the balance owed */
   const mipAmt = fhaS ? Math.round(sBase*((a.anMip==null?1.75:a.anMip)/100)) : 0;  /* upfront MIP financed */
   const skipN = (fhaS||fc) ? 0 : (a.anSkip||0);                         /* FHA Streamline / free & clear: no skipped payment */
   /* VA IRRRL: 0.5% funding fee financed on top of the base loan — none for a veteran exempt through VA disability benefits */
-  const vaIrrrl = prog==="va_irrrl"&&!second&&!fc, vaExempt = a.anVaExempt==="yes";
-  const vaFF = vaIrrrl&&!vaExempt ? Math.round((sBase + costs + (roll?dBal:0))*0.005) : 0;
+  const vaIrrrl = prog==="va_irrrl"&&!second&&!fc, vaExempt = false;
+  const vaFF = 0;   /* v1.30.10 (Dave): no automatic funding fee — it is entered with the recoupment fees (Section B) and financed with them */
   const newPcalc = ((second||fc)?0:sBase) + costs + mipAmt + vaFF + cashOut + (roll?dBal:0);
   /* a real quote pulled from the lender (Rocket Pro): the lender's loan amount is the loan — fees are already rolled into it */
   let lenderAmt = (a.anReal && a.anLoanAmt>0) ? +a.anLoanAmt : 0, lenderFee = 0;
@@ -3914,8 +3916,8 @@ function computeAnalysis(c){
   /* VA recoupment on the same numbers the proposal uses: P&I today vs the new P&I (no escrow, no MI) */
   let vr=null; if(vrIn){ const tc=vrIn.d.curPIx>0?+vrIn.d.curPIx:null, tn=vrIn.d.newPIx>0?+vrIn.d.newPIx:null;   /* typed on the recoupment panel: used for the recoupment only */
     const lp=(a.anReal&&a.lenderPay>0)?Math.round((+a.lenderPay-((a.anMiMo>0)?+a.anMiMo:0))*100)/100:null;   /* the exact P&I the lender shows (Rocket's includes its funding fee) */
-    const cP=tc??Math.round(curPay*100)/100, nP=tn??lp??Math.round(newPay*100)/100; const diff=Math.round((cP-nP)*100)/100; const r0=vrCalc(Object.assign({}, vrIn.d, {A:vrIn.A, curPI:cP, newPI:nP})); r0.curPI=cP; r0.newPI=nP; r0.curTyped=tc!=null; r0.newTyped=tn!=null;
-    vr=Object.assign(r0,{A:vrIn.A, aMin:vrIn.min, lender:vrIn.lender, aDefault:vrIn.aDefault, financed:vrIn.financed, add:vrAdd, ff:vrFF, lenderLoan:lenderAmt||0, diff}); }
+    const cP=tc??Math.round(curPay*100)/100, nP=tn??lp??Math.round(pmt(sBase, a.anRate, n)*100)/100;   /* no pricing yet: the rate drop on the loan itself, before fees */ const diff=Math.round((cP-nP)*100)/100; const r0=vrCalc(Object.assign({}, vrIn.d, {A:vrIn.A, curPI:cP, newPI:nP})); r0.curPI=cP; r0.newPI=nP; r0.curTyped=tc!=null; r0.newTyped=tn!=null;
+    vr=Object.assign(r0,{cost:vrIn.any?vrIn.cost:null, A:vrIn.A, aMin:vrIn.min, lender:vrIn.lender, aDefault:vrIn.aDefault, financed:vrIn.financed, add:vrAdd, ff:vrFF, lenderLoan:lenderAmt||0, diff}); }
   return {vr,vrAdd,vrFF,rocketFee,vaFF,vaExempt:vaIrrrl&&vaExempt,dMinEst,dMinPay,secType,secName,hideFirst,warnings,curMonthsSrc,allInNow,allInNew,intSavedPW,intSavedMin,dNeverOff,dStmtMonths,dStmtInt,apr,aprEst,aprSrc,miMo,lenderAmt,newPcalc,fc,noc,newEscrow,ltv,ladder,cust,escrowEst,escrowIsEst,pitiNow,pitiNew,second,heloc,drawYrs,ioPay,afterDrawPay,curPay,curMonths,curSched,roll,cashOut,streamline,debts,dBal,dPay,dInt,dMonths,dMonthsEst,dMonthsUnknown,dExtra,dNoApr,newP,n,newPay,newSched,outlayNow,saveMo,blended,extra,pw,pwEff,skipCash,skipN,prog,fhaS,mipAmt,escrow,curPathInterest,newPayTyped,dPaths,dPayEst,dMinCards,dMinInt,dMinMonths,dMinBal,todayPath,a};
 }
 
