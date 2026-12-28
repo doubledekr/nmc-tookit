@@ -1075,7 +1075,7 @@ table.ibx-head th{padding:4px 8px;font-size:10.5px;letter-spacing:.08em;text-tra
             <div class="field cur-loan"><label>Current rate (%)</label><input type="number" data-f="rate" step="0.125"></div>
             <div class="field cur-loan" style="grid-column:1/-1"><label style="display:block;cursor:pointer;line-height:1.5"><input type="checkbox" data-f="autoPay" style="width:auto;vertical-align:middle;margin-right:6px">Auto-calculate P&amp;I and escrow from the balance, rate and months <span class="hint" style="display:inline">— off by default; type the real numbers from the statement</span></label></div>
             <div class="field cur-loan"><label>Total monthly payment (PITI)</label><input type="number" data-f="paymentTotal" step="10" placeholder="what they actually pay"></div>
-            <div class="field cur-loan" title="Auto from balance, rate and months — or from the total"><label>P&amp;I</label><input type="number" data-f="payment" step="10" placeholder="auto"></div>
+            <div class="field cur-loan" title="Worked out from the original loan amount, rate and term — anything you type overrides it"><label>P&amp;I</label><input type="number" data-f="payment" step="10" placeholder="auto"></div>
             <div class="field cur-loan" title="Auto = total minus P&amp;I"><label>Escrow (taxes &amp; insurance)</label><input type="number" data-f="escrow" step="10"></div>
             <div class="field cur-loan" title="30 years unless you type it — or auto from the original amount or P&amp;I"><label>Months remaining</label><input type="number" data-f="monthsLeft"></div>
             <div class="hint cur-loan" id="payHint" style="grid-column:1/-1;margin-top:-2px"></div><div class="hint cur-loan" id="mlHint" style="grid-column:1/-1;margin-top:-2px"></div>
@@ -1782,7 +1782,7 @@ Discover 6,100 190 24.9"></textarea>
 <script>
 /* ============ Neighborhood Mortgage Banker Toolkit ============ */
 "use strict";
-const TOOLKIT_VERSION = "1.30.0";
+const TOOLKIT_VERSION = "1.30.1";
 const BOOKMARKLET_VERSION = "2";
 /* brand images from neighborhoodmc.com, cached as data URLs in settings so proposals embed them offline */
 const BRAND_ASSETS = {
@@ -1945,7 +1945,7 @@ function migrate(){ /* additive only — old saves gain new fields, nothing is e
   (state.clients||[]).forEach(c=>{ if(STATUS_MIGRATE[c.status]) c.status=STATUS_MIGRATE[c.status]; if(!c.origTerm) c.origTerm=30;
     if(c.status==="Ineligible \u2014 rate"){ c.status=S_RATE; c.ineligRate=true; }
     if(c.ineligRate==null){ c.ineligRate=false; c.ineligSeason=!!c.seasonDate; c.ineligFull=false; }
-    if(!Array.isArray(c.log)) c.log=[]; if(c.followUpTime==null) c.followUpTime=""; if(c.autoPay==null) c.autoPay=false;
+    if(!Array.isArray(c.log)) c.log=[]; if(c.followUpTime==null) c.followUpTime=""; if(c.autoPay==null) c.autoPay=false; try{ applyOrigPI(c); }catch(e){}
     (c.debts||[]).forEach(d=>{ if(!d.type) d.type=debtTypeOf(d.name); if(d.extra==null) d.extra=0; if(d.acct==null) d.acct="";
       if(d.apr==null&&DEBT_TYPES[d.type]){ d.apr=DEBT_TYPES[d.type].apr; d.aprEst=true; } else if(d.aprEst==null){ d.aprEst=[24.99,7.5,9.0].includes(d.apr); } });
     if(c.proposalSent==null){ const sent=(c.library||[]).filter(x=>x&&x.sent); c.proposalSent=sent.length?sent.map(x=>x.sent.when.slice(0,10)).sort().pop():""; c.proposalsSent=sent.length; }
@@ -2392,7 +2392,7 @@ function renderClientBar(){ const bar=$("clientBar"); if(!bar) return; const c=c
   const g=$("gClientPicker"); if(g){ g.innerHTML = state.clients.length ? `<option value="" ${!state.currentId?"selected":""}>\u2014 choose a client \u2014</option>`+state.clients.map(x=>`<option value="${x.id}" ${x.id===state.currentId?"selected":""}>${x.quick?"\u26A1 ":""}${esc(x.name)}</option>`).join("") : `<option value="">\u2014 no clients yet \u2014</option>`; }
 }
 /* P&I vs escrow: bankers usually know the total payment; we split it automatically from balance/rate/term */
-function piCalc(c){ return (c.balance>0&&c.rate>0)? pmt(c.balance,c.rate,c.monthsLeft||360) : null; }
+function piCalc(c){ const o=origPI(c); if(o) return o; return (c.balance>0&&c.rate>0)? pmt(c.balance,c.rate,c.monthsLeft||360) : null; }
 /* original amount + current balance + rate ⇒ how far into a 30-year schedule they are ⇒ P&I and months remaining */
 function monthsFromOrig(c){ if(!(c.origAmount>0&&c.balance>0&&c.rate>0&&c.origAmount>c.balance)) return null;
   const N=(+c.origTerm||30)*12;   /* 30 years unless the banker says otherwise */
@@ -2463,18 +2463,40 @@ function flagLoanFields(c){ const k=c?loanCheck(c):{fields:new Set()};
 function loanCheckHTML(c){ const k=loanCheck(c); if(k.status==="none"||!k.lines.length) return "";
   return `<div class="loancheck ${k.status}"><div class="t">${k.status==="warn"?"\u26A0 Loan check \u2014 something doesn\u2019t add up":"\u2713 Loan check"}</div><ul>${k.lines.map(l=>`<li>${l}</li>`).join("")}</ul></div>`; }
 function payHintText(c){ if(!c) return "";
-  if(!c.autoPay){ const bits=[]; if(c.paymentTotal>0) bits.push("total "+money(c.paymentTotal)); if(c.payment>0) bits.push("P&amp;I "+money(c.payment)); if(c.escrow>0) bits.push("escrow "+money(c.escrow));
-    return bits.length? "Entered by hand: "+bits.join(" \u00b7 ")+". Proposals compare total payments (PITI); if escrow is blank it\u2019s estimated as total minus P&amp;I." : "Type the total payment, P&amp;I and escrow from the statement \u2014 or tick auto-calculate."; }
+  const piSrc = c.payment>0 ? (c.paymentAuto&&c.payFromOrig ? `P&amp;I ${money(c.payment)} worked out from the original loan (${money(c.origAmount)} at ${pct(c.rate)} over ${+c.origTerm||30} years)` : !c.paymentAuto ? `P&amp;I ${money(c.payment)} as typed` : "") : "";
+  const escSrc = c.escrow!=null&&c.paymentTotal>0 ? (c.escrowAuto ? `escrow ${money(c.escrow)} = ${money(c.paymentTotal)} PITI \u2212 P&amp;I` : `escrow ${money(c.escrow)} as typed`) : "";
+  if(!c.autoPay){ if(piSrc||escSrc) return [piSrc,escSrc].filter(Boolean).join(" \u00b7 ")+". Anything you type overrides the worked-out numbers."+(c.payFromOrig&&c.paymentAuto?" Confirm against the statement.":"");
+    const bits=[]; if(c.paymentTotal>0) bits.push("total "+money(c.paymentTotal)); if(c.escrow>0) bits.push("escrow "+money(c.escrow));
+    return bits.length? "Entered by hand: "+bits.join(" \u00b7 ")+". Add the P&amp;I or the original loan amount and escrow is worked out as total minus P&amp;I." : "Type the original loan amount (P&amp;I is worked out from it, the rate and the term) and the total payment (escrow = total minus P&amp;I) \u2014 or type the real numbers from the statement."; }
+  if(c.payment>0&&c.paymentAuto&&c.payFromOrig) return piSrc+(escSrc?" \u00b7 "+escSrc:"")+". Confirm against the statement; type the real P&amp;I if you have it.";
   if(c.paymentTotal>0&&c.paymentAuto&&c.payFromTotal&&!(c.payment>0)) return `<span style="color:var(--warn)">P&amp;I and escrow left blank \u2014 they can\u2019t be estimated ${c.payFromTotal==="months"?"without the original loan amount or months remaining":"because the payment is lower than the P&amp;I this balance and rate would need (the balance may cover more than one loan)"}. Fine for an estimate; type the P&amp;I if you have it.</span>`;
   if(c.payment>0&&!c.paymentAuto) return `P&amp;I as typed${c.paymentTotal>0?` \u00b7 escrow = ${money(c.paymentTotal)} \u2212 ${money(c.payment)}`:""}.`;
   if(c.payment>0&&c.paymentAuto) return `<span style="color:var(--warn)">Estimated:</span> P&amp;I ${money(c.payment)} from ${c.origAmount>0?"the original loan amount":"balance, rate and "+(c.monthsLeft||360)+" months remaining"}${c.paymentTotal>0&&c.escrow!=null?` \u00b7 escrow ${money(c.escrow)} = total \u2212 P&amp;I`:""}. Confirm against the statement; type the real P&amp;I if you have it.`;
   return ""; }
+/* today's P&I from the note: original loan amount, rate and original term (30 years unless set). Months remaining plays no part. */
+function origPI(c){ return (c&&!c.freeClear&&c.origAmount>0&&c.rate>0)? Math.round(pmt(c.origAmount,c.rate,(+c.origTerm||30)*12)*100)/100 : null; }
+/* anything typed wins. A blank (or auto) P&I comes from the original loan; a blank (or auto) escrow is PITI minus P&I. */
+function applyOrigPI(c){
+  const typedPI = c.payment>0 && !c.paymentAuto; const o=origPI(c);
+  if(!typedPI && o){ c.payment=o; c.paymentAuto=true; c.payFromOrig=true; c.payFromTotal=false; }
+  else if(!typedPI && c.payFromOrig && !o){ c.payment=null; c.payFromOrig=false; }   /* original amount removed: drop what it produced */
+  if(typedPI) c.payFromOrig=false;
+  const typedEsc = c.escrow!=null && c.escrowAuto!==true;
+  if(c.paymentTotal>0 && c.payment>0 && c.paymentTotal>=c.payment && !typedEsc){ c.escrow=Math.round((c.paymentTotal-c.payment)*100)/100; c.escrowAuto=true; }
+  else if(c.escrowAuto && !(c.paymentTotal>0 && c.payment>0 && c.paymentTotal>=c.payment)){ c.escrow=null; }   /* P&I above the total: leave escrow blank, the loan check flags it */
+}
 function normalizePayment(c,changed){
+  if(changed==="payment"){ c.paymentAuto = !(c.payment>0); if(!(c.payment>0)) c.payFromOrig=false; }   /* typed = real; cleared = work it out again */
+  if(changed==="escrow") c.escrowAuto = (c.escrow==null);
+  normalizePayment0(c,changed);
+  if(c.autoPay && changed!=="escrow" && c.escrowAuto!==false && c.escrow!=null) c.escrowAuto=true;   /* auto-calc mode works the escrow out itself */
+  applyOrigPI(c); }
+function normalizePayment0(c,changed){
   if(changed==="autoPay"&&c.autoPay){ changed="paymentTotal"; c.paymentAuto=true; }   /* turning it on: recompute from the numbers, replacing typed values */
-  if(!c.autoPay){   /* default: the banker types P&I, escrow and total from the statement; nothing is derived */
+  if(!c.autoPay){   /* default: the banker types P&I, escrow and total from the statement; the P&I can come from the original loan */
     if(changed==="monthsLeft") c.monthsLeftAuto=false;
-    if(["payment","escrow","paymentTotal"].includes(changed)){ c.paymentAuto=false; c.payFromTotal=false; }
-    if(["origAmount","origTerm","balance","rate"].includes(changed) && (!c.monthsLeft||c.monthsLeftAuto)){ const m=monthsFromOrig(c); if(m){ c.monthsLeft=m.monthsLeft; c.monthsLeftAuto=true; } }   /* months only, never the payment */
+    if(["payment","paymentTotal"].includes(changed)){ c.payFromTotal=false; }
+    if(["origAmount","origTerm","balance","rate"].includes(changed) && (!c.monthsLeft||c.monthsLeftAuto)){ const m=monthsFromOrig(c); if(m){ c.monthsLeft=m.monthsLeft; c.monthsLeftAuto=true; } }   /* months remaining for the schedule only */
     return; }
   if(changed==="origTerm") c.monthsLeftAuto=true;   /* changing the term re-solves months */
   if(["origAmount","origTerm","balance","rate","paymentTotal"].includes(changed) && (!c.monthsLeft||c.monthsLeftAuto)){ const m=monthsFromOrig(c);
@@ -2570,9 +2592,9 @@ function bindClientFields(){
       if(f==="targetRate"&&c.targetRate>0&&isInelig(c)){ c.ineligRate=true; c.ineligFull=false; }
       if(f==="seasonDate"&&c.seasonDate&&isInelig(c)){ c.ineligSeason=true; c.ineligFull=false; }
       if(["ineligRate","ineligSeason","ineligFull","targetRate","seasonDate","futureWhen","futureWindow","futureProduct","futurePrice","hot"].includes(f)){ fillClientForm(); }
-      if(["loanType","rate","balance","payment","monthsLeft","freeClear"].includes(f)) renderStreamQuick(c);
       if(["balance","value","freeClear","fico"].includes(f)) ltvHint();
       normalizePayment(c,f);
+      if(["loanType","rate","balance","payment","monthsLeft","freeClear","origAmount","origTerm","paymentTotal","escrow"].includes(f)) renderStreamQuick(c);
       if(f==="value") c.valueSrc={type:"manual",when:todayStr()};
       ["payment","escrow","paymentTotal","monthsLeft","origAmount"].forEach(k=>{ if(k!==f){ const o=document.querySelector(`#s-client [data-f="${k}"]`); if(o) o.value=c[k]==null?"":c[k]; } });
       { const ph=$("payHint"); if(ph) ph.innerHTML=payHintText(c); const lc=$("loanCheck"); if(lc) lc.innerHTML=loanCheckHTML(c); flagLoanFields(c); }
@@ -3218,7 +3240,8 @@ function applySF(asNew,onto){
   else if(asNew||!c){ c=blankClient(); state.clients.unshift(c); state.currentId=c.id; }
   const F=lastSF.fields||lastSF; const keys=Object.keys(F).filter(k=>k!=="monthsLeftFrom");
   keys.forEach(k=>{ if(k==="notes") c.notes = c.notes? (c.notes.includes(F.notes)? c.notes : c.notes+"\n"+F.notes) : F.notes; else c[k]=F[k];
-    if(k==="monthsLeft"){ c.monthsLeftFrom=F.monthsLeftFrom||""; c.monthsLeftAuto=false; } });
+    if(k==="monthsLeft"){ c.monthsLeftFrom=F.monthsLeftFrom||""; c.monthsLeftAuto=false; }
+    if(k==="payment"&&F.payment>0){ c.paymentAuto=false; c.payFromOrig=false; } if(k==="escrow"&&F.escrow!=null) c.escrowAuto=false; });
   (lastSF.debts||[]).forEach(d=>{ const ex=c.debts.find(x=>x.name===d.name); if(ex){ ex.balance=d.balance; if(d.pay!=null) ex.pay=d.pay; } else c.debts.push(Object.assign({},d)); });
   if(asNew && !F.name) c.name="Pasted client";
   normalizePayment(c,"paymentTotal"); c.importedAt=new Date().toISOString();
