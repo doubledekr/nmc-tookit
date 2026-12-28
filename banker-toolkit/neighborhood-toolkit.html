@@ -1782,7 +1782,7 @@ Discover 6,100 190 24.9"></textarea>
 <script>
 /* ============ Neighborhood Mortgage Banker Toolkit ============ */
 "use strict";
-const TOOLKIT_VERSION = "1.30.3";
+const TOOLKIT_VERSION = "1.30.4";
 const BOOKMARKLET_VERSION = "2";
 /* brand images from neighborhoodmc.com, cached as data URLs in settings so proposals embed them offline */
 const BRAND_ASSETS = {
@@ -2475,7 +2475,7 @@ function payHintText(c){ if(!c) return "";
   return ""; }
 /* today's P&I from the note: original loan amount, rate and original term (30 years unless set). Months remaining plays no part. */
 function origHintRender(c){ const h=$("origHint"); if(!h) return; const src=c&&c.origAmount>0?(c.origAmountFrom||""):"";
-  h.innerHTML = !src ? "" : src==="typed" ? "Source: typed by you" : /Open Mortgage Balance/.test(src) ? `<span style="color:#8A6D00">Source: ${esc(src)} \u2014 that\u2019s today\u2019s balance, so the P&amp;I may come out low. Type the real original amount if you have it.</span>` : "Source: "+esc(src); }
+  h.innerHTML = !src ? "" : src==="typed" ? "Source: typed by you" : "Source: "+esc(src.replace(/ \(Original Mortgage Balance was blank\)/,"")); }
 function origPI(c){ return (c&&!c.freeClear&&c.origAmount>0&&c.rate>0)? Math.round(pmt(c.origAmount,c.rate,(+c.origTerm||30)*12)*100)/100 : null; }
 /* anything typed wins. A blank (or auto) P&I comes from the original loan; a blank (or auto) escrow is PITI minus P&I. */
 function applyOrigPI(c){
@@ -3198,7 +3198,7 @@ function parseSFText(text, auto){ auto=auto!==false;   /* auto=false: just parse
   /* original loan amount: "Original Mortgage Balance" first; if that's blank, "Open Mortgage Balance"; other original-amount labels only when neither is there */
   { const omb=n(raw.origMortBal), open=n(raw.balance), other=n(raw.origAmount), la=n(raw.balanceAlt2);
     if(omb>0){ found.origAmount=omb; found.origAmountFrom="Original Mortgage Balance"; }
-    else if(open>0){ found.origAmount=open; found.origAmountFrom="Open Mortgage Balance (Original Mortgage Balance was blank)"; }
+    else if(open>0){ found.origAmount=open; found.origAmountFrom="Open Mortgage Balance"; }
     else if(other>0){ found.origAmount=other; found.origAmountFrom="original loan amount field"; }
     else if(la>0 && found.balance>0 && la>found.balance){ found.origAmount=la; found.origAmountFrom="loan amount field"; } }
   { const yrs=n(raw.origTermYears), mos=n(raw.origTermMonths); const t = yrs>0 ? (yrs>60? Math.round(yrs/12) : Math.round(yrs)) : mos>0 ? Math.round(mos/12) : null; if(t&&[10,15,20,25,30,40].includes(t)) found.origTerm=t; }
