@@ -1782,7 +1782,7 @@ Discover 6,100 190 24.9"></textarea>
 <script>
 /* ============ Neighborhood Mortgage Banker Toolkit ============ */
 "use strict";
-const TOOLKIT_VERSION = "1.30.10";
+const TOOLKIT_VERSION = "1.30.11";
 const BOOKMARKLET_VERSION = "2";
 /* brand images from neighborhoodmc.com, cached as data URLs in settings so proposals embed them offline */
 const BRAND_ASSETS = {
@@ -2901,7 +2901,12 @@ function vrCalc(d){ d=d||{}; const n=k=>+(d[k]||0);
   const have=d.curPI!=null && d.newPI!=null && d.curPI!=="" && d.newPI!==""; const diff=have? n("curPI")-n("newPI") : null;
   let status="incomplete", months=null;
   if(have){ if(diff<=0) status="nosave"; else { months=net/diff; status = months<=0 ? "covered" : months<=VR_LIMIT ? "pass" : "fail"; } }
-  return {total, net, diff, months, status}; }
+  /* what it would take to pass: the monthly savings needed for these fees, and the most fees today's savings can carry */
+  const needSave = net>0 ? Math.ceil(net/VR_LIMIT*100)/100 : 0; const cp=have?n("curPI"):null, np=have?n("newPI"):null;
+  return {total, net, diff, months, status, needSave, needPI: cp!=null?Math.round((cp-needSave)*100)/100:null, maxFees: diff>0?Math.floor(diff*VR_LIMIT*100)/100:0, curPI0:cp, newPI0:np}; }
+function vrNeedHTML(r, extra){ if(!(r.net>0) || r.needPI==null) return "";
+  const short=Math.round((r.needSave-Math.max(0,r.diff||0))*100)/100, over=Math.round((r.net-r.maxFees)*100)/100;
+  return `<div style="margin-top:6px"><b>To pass in ${VR_LIMIT} months:</b><ul style="margin:4px 0 0 18px;padding:0"><li>Savings of at least <b>${vrMoney(r.needSave)}/mo</b> \u2014 you have ${vrMoney(Math.max(0,r.diff||0))}, so <b>${vrMoney(short)}/mo short</b>.</li><li>That means a new P&amp;I of <b>${vrMoney(r.needPI)}</b> or lower (now ${vrMoney(r.newPI0)}).${extra||""}</li>${r.diff>0?`<li>Or keep this payment and bring the fees to recoup down to <b>${vrMoney(r.maxFees)}</b> or less \u2014 <b>${vrMoney(over)}</b> less than now.</li>`:""}</ul></div>`; }
 function vrStatusOf(c){ return c && c.vaRecoup ? vrCalc(c.vaRecoup) : null; }
 /* the lender's minimum Section A (Dave / NMC finance, Dec 2026): Village wholesale $595 (taken from the borrower-paid comp), Rocket
    correspondent $1,590. Editable in Settings. */
@@ -2922,7 +2927,7 @@ function renderAnVaRecoup(r){ const box=$("anVaRecoup"); if(!box) return; const 
   if(v.cost!=null){ const ci=$("anCosts"); if(ci && document.activeElement!==ci && +ci.value!==v.cost) ci.value=v.cost; if(c.analysis&&c.analysis.anCosts!==v.cost){ c.analysis.anCosts=v.cost; save(); } }   /* the fee total fills Closing costs financed */
   const L=c.analysis&&c.analysis.anReal&&c.analysis.lenderQuote; const comp=L?((c.lenderQuotes||[]).map(lqView).find(x=>x.lender===L.lender&&Math.abs(x.rate-L.rate)<0.0005&&Math.abs(x.loanAmount-L.loanAmount)<1)||{}).comp:null;
   const over=v.aMin!=null?Math.max(0,v.A-v.aMin):null;
-  const res = v.status==="incomplete" ? `<div class="hint">Run the analysis to see the recoupment.</div>` : vrResultHTML(v);
+  const res = v.status==="incomplete" ? `<div class="hint">Run the analysis to see the recoupment.</div>` : vrResultHTML(v, " These targets are live \u2014 they follow the fees and P&amp;I in the boxes above, so send today\u2019s pricing again to re-check.");
   box.innerHTML=`<div class="panel" style="margin:0 0 10px"><h2 style="margin-bottom:4px">VA recoupment <span class="hint" style="display:inline;font-size:12px">\u2014 banker only, never on the proposal</span></h2>
     <div class="hint" style="margin:0 0 8px">Same math as Rocket\u2019s VA IRRRL Fee Recoupment Calculator: (Sections A+B+C+E+H \u2212 funding fee \u2212 credit) \u00f7 (current P&amp;I \u2212 new P&amp;I), 36 months or less passes. The fee total (less any credit) fills <b>Closing costs financed</b> above for the proposal; it is never added to the new P&amp;I used here. The VA funding fee goes in Section B. Any box takes a sum, e.g. <b>1595+905</b>.</div>
     <div class="vr vr-an">${VR_AN.map(([k,lab,hint])=>{ const ph = k==="A"&&v.aMin!=null ? "$"+v.aMin.toLocaleString()+" \u2014 "+esc(v.lender)+" minimum" : "$0.00";
@@ -2944,12 +2949,12 @@ function renderAnVaRecoup(r){ const box=$("anVaRecoup"); if(!box) return; const 
     i.addEventListener("change",()=>{ const x=vrEval(i.value); if(Number.isNaN(x)) return; const st=c.vaRecoup=c.vaRecoup||{}; const k=i.dataset.avr;
       if(x==null||((k==="curPIx"||k==="newPIx")&&!(x>0))){ delete st[k]; } else st[k]=x; delete st.curPI; delete st.newPI; save(); runAnalysis(); }); }); }
 function anVaReset(){ const c=cur(); if(!c) return; const st=c.vaRecoup=c.vaRecoup||{}; delete st.A; delete st.curPIx; delete st.newPIx; save(); runAnalysis(); }
-function vrResultHTML(r){
+function vrResultHTML(r, extra){
   if(r.status==="incomplete") return `<div class="hint" style="margin-top:10px">Enter the current and new P&amp;I to see the recoupment.</div>`;
-  if(r.status==="nosave") return `<div class="loancheck warn"><div class="t">No P&amp;I savings to recoup with</div>The new P&amp;I isn’t lower than the current P&amp;I, so the costs can’t be recouped. (Rocket’s calculator gives a misleading answer here.)</div>`;
+  if(r.status==="nosave") return `<div class="loancheck warn"><div class="t">No P&amp;I savings to recoup with</div>The new P&amp;I isn’t lower than the current P&amp;I, so the costs can’t be recouped. (Rocket’s calculator gives a misleading answer here.)${vrNeedHTML(r, extra)}</div>`;
   if(r.status==="covered") return `<div class="loancheck ok"><div class="t">Passes — net costs are $0 or less</div>All closing costs must be covered by the rate premium, and borrower-paid compensation must be $0.</div>`;
   if(r.status==="pass") return `<div class="loancheck ok"><div class="t">Passes recoupment — ${r.months.toFixed(1)} months</div>Limit is ${VR_LIMIT} months.</div>`;
-  return `<div class="loancheck warn"><div class="t">Fails recoupment — ${r.months.toFixed(1)} months</div>Over the ${VR_LIMIT}-month limit. Fewer costs, more lender credit, or a lower rate would bring it in. (This is a warning only — nothing is blocked.)</div>`; }
+  return `<div class="loancheck warn"><div class="t">Fails recoupment — ${r.months.toFixed(1)} months</div>Over the ${VR_LIMIT}-month limit. Fewer costs, more lender credit, or a lower rate would bring it in. (This is a warning only — nothing is blocked.)${vrNeedHTML(r, extra)}</div>`; }
 function vrMount(scope){ const el=$(scope==="client"?"propVaBody":"toolVaBody"); if(!el) return; const d=vrStore(scope);
   if(!d){ el.innerHTML=`<div class="empty">Pick a client.</div>`; return; }
   const c=cur(); const canFill = !!(c && !c.quick);
